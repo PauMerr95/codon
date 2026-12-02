@@ -53,7 +53,7 @@ Seq::const_base_iterator Seq::base_cend() const {
 // CONSTRUCTOR
 
 Seq::Seq(std::string_view input, IO_FORMAT fmt) {
-  if (fmt == IO_FORMAT::fna_DNA) {
+  if (fmt == fna_DNA) {
     int remainder_size = input.length() % 3;
     bool all_codons_full{remainder_size == 0};
 
@@ -72,7 +72,7 @@ Seq::Seq(std::string_view input, IO_FORMAT fmt) {
     }
     return;
   }
-  if (fmt == IO_FORMAT::cdn_ASCII) {
+  if (fmt == cdn_ASCII) {
     this->seq.reserve(input.size());
     for (const char& enc_char : input) {
       this->seq.emplace_back(Codon(enc_char));
@@ -82,7 +82,7 @@ Seq::Seq(std::string_view input, IO_FORMAT fmt) {
   throw std::invalid_argument(std::format(
       "SEQ_ERR: Constructor(string_view, IO_FORMAT):\n"
       "> Expected IO_FORMAT::fasta_DNA or IO_FORMAT::codon_ascii.\n"
-      "> Received: {}", fmt_to_strv(fmt)));
+      "> Received: {}", enum_to_strv(fmt)));
 }
 
 Seq::Seq(const std::size_t& size) { this->seq.reserve(size); }
@@ -106,7 +106,7 @@ std::string codon::Seq::to_str(IO_FORMAT fmt, std::string_view dlm) const {
   std::string delimiter(dlm);
   out.reserve(this->length()*static_cast<std::size_t>(3+len_dml));
   for (const Codon& cdn : this->seq)
-    out += (cdn.to_str(fmt) + delimiter);
+    out += (cdn.to_string(fmt) + delimiter);
   if (len_dml > 0)
     out.erase(out.end()-len_dml, out.end());
   out.shrink_to_fit();
@@ -243,8 +243,8 @@ void Seq::reverse_inplace(Seq::iterator it_start,
         "> without creating a gap inside the frame.\n"
         "> ===={}==//=={}\n"
         "> ~~~~^^^~~~~~~{}\n",
-        it_start->get_inner_as_dna(),
-        std::prev(it_end)->get_inner_as_dna(),
+        it_start->to_strv(),
+        std::prev(it_end)->to_strv(),
         std::string(std::prev(it_end)->length(), '^')));
   }
   std::ranges::reverse(it_start, it_end);
@@ -353,9 +353,9 @@ void codon::Seq::insert_base(codon::Seq::base_iterator it, codon::base base){
           "OriginalError Message:\n'{}'",
           static_cast<std::ptrdiff_t>(it.get_ptr() - this->seq.data()),
           static_cast<int>(it.get_shift()),
-          it.get_ptr()->get_inner_as_dna(),
-          it.get_ptr()->get_inner_as_bin().to_string(),
-          codon::base_to_char(base),
+          it.get_ptr()->to_strv(),
+          it.get_ptr()->to_strv(cdn_BIN),
+          codon::enum_to_strv(base, NRML),
           err.what()
           ));
   }
@@ -394,8 +394,8 @@ void Seq::insert_codon(codon::Seq::base_iterator it,
           "OriginalError Message:\n'{}'",
           static_cast<std::ptrdiff_t>(it.get_ptr() - this->seq.data()),
           static_cast<int>(it.get_shift()),
-          it.get_ptr()->get_inner_as_dna(),
-          it.get_ptr()->get_inner_as_bin().to_string(),
+          it.get_ptr()->to_strv(),
+          it.get_ptr()->to_strv(cdn_BIN),
           err.what()
           ));
   }

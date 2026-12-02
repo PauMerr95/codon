@@ -1,37 +1,50 @@
 #include "codon.h"
+#include "temple.h"
 
 #include <format>
 #include <plog/Log.h>
 #include <stdexcept>
+#include <string>
 
 using namespace codon;
 
-// Returns the Codon as a string with multiple format options
-std::string Codon::to_str(IO_FORMAT fmt) const {
-  switch (fmt) {
-    case cdn_ASCII: return std::string{this->get_inner_as_ascii()};
-    case cdn_NUM:;  return std::to_string(this->get_inner_as_int());
-    case cdn_BIN:   return this->get_inner_as_bin().to_string();
-    case fna_PROT:  return std::string{this->get_inner_as_prot_w()};
-    case fna_RNA:   return std::string{this->get_inner_as_rna()};
-    case fna_DNA:   return std::string{this->get_inner_as_dna()};
+std::string Codon::to_string(IO_FORMAT fmt, const Codon& meta) const {
+  if (meta.is_empty()) {
+    switch (fmt) {
+      case cdn_ASCII:  return std::string{this->to_ascii()};
+      case cdn_NUM:;   return std::to_string(this->to_int());
+      case cdn_BIN:    return this->to_bin().to_string();
+      case fna_PROT:   return std::string{this->to_prot()};
+      case fna_PROT_w: case fna_RNA: case fna_DNA:
+                       return std::string{this->to_strv(fmt)};
+    }
+  } else {
+    // build_str<fmt>(*this, meta);
+    switch (fmt) {
+      case fna_RNA:    return build_str<fna_RNA>(*this, meta);
+      case fna_DNA:    return build_str<fna_DNA>(*this, meta);
+      //unstable
+      case fna_PROT:   return build_str<fna_PROT>(*this, meta);
+      case fna_PROT_w: return build_str<fna_PROT_w>(*this, meta);
+      case cdn_NUM: case cdn_BIN:
+      case cdn_ASCII: break;
+    }
   }
+  throw std::runtime_error(std::format(
+        "CDN_ERROR: to_str() received invalid argument combination:\n"
+        "format: {} | meta: {}", enum_to_strv(fmt), meta.to_int()
+        ));
 }
-
-std::bitset<8> Codon::get_inner_as_bin() const {
-  return std::bitset<8>(this->bases);
-}
-
 //Inserts a base on the right side.
 //@param codon::base: base to be inserted
 //@throws runtime_error: if codon is already full
 void codon::Codon::insert_right(codon::base base) {
   int len = this->length();
   if (len > 2) throw std::runtime_error(std::format(
+        "CDN_ERROR: insert_right(base)\n"
         "insert_right({}) used on already full codon.\n"
-        "Did you mean to use squeeze_right",
-        base_to_char(base)
-        ));
+        "Did you mean to use squeeze_right?",
+        enum_to_strv(base)));
   unsigned int base_uint{to_uint(base)};
 
   unsigned int codon = to_uint(this->bases) << 2;
@@ -53,10 +66,10 @@ void codon::Codon::insert_right(codon::base base) {
 void codon::Codon::insert_left(codon::base base) {
   int len {this->length()};
   if (len > 2) throw std::runtime_error(std::format(
+        "CDN_ERROR: insert_left(base)\n"
         "insert_left({}) used on already full codon.\n"
-        "Did you mean to use squeeze_left",
-        base_to_char(base)
-        ));
+        "Did you mean to use squeeze_left?",
+        enum_to_strv(base)));
   unsigned int codon {to_uint8(this->bases)};
   switch (++len) {
     case 1: {
@@ -89,14 +102,14 @@ codon::base codon::Codon::squeeze_right(codon::base new_base) {
     throw std::runtime_error(std::format(
         "squeeze_right({}) used on codon that is not full.\n"
         "Did you mean to use insert_right",
-        base_to_char(new_base)));
+        enum_to_strv(new_base)));
   }
   unsigned int codon{to_uint(this->bases)};
   enum codon::base dropped_base = to_base(
           (codon & to_uint(mask::base_3)) >> 4
       );
   codon <<= 2;
-  codon |= new_base;
+  codon |= to_uint(new_base);
   codon &= ~to_uint(mask::marker);
   this->bases = to_uint8(codon | to_uint(marker::THREE));
   return dropped_base;
@@ -110,7 +123,7 @@ codon::base codon::Codon::squeeze_left(codon::base new_base) {
     throw std::runtime_error(std::format(
         "squeeze_left({}) used on codon that is not full.\n"
         "Did you mean to use insert_left",
-        base_to_char(new_base)));
+        enum_to_strv(new_base)));
   }
   unsigned int codon{to_uint(this->bases)};
   enum codon::base dropped_base =
@@ -131,7 +144,7 @@ codon::base codon::Codon::pop(codon::shift shift) {
           "Codon::pop('{}') called on VOID Codon."
           "Codon: '{}' | '{}'",
           static_cast<int>(shift),
-          this->to_str(), this->to_str(codon::IO_FORMAT::cdn_BIN)));
+          this->to_string(), this->to_string(codon::IO_FORMAT::cdn_BIN)));
   }
 
   int sh_int = static_cast<int>(shift); // 1 2 3
@@ -142,11 +155,11 @@ codon::base codon::Codon::pop(codon::shift shift) {
           "Codon::pop('{}') called on a Codon of length '{}'."
           "Codon: '{}' | '{}'",
           static_cast<int>(shift), this->length(),
-          this->to_str(), this->to_str(codon::IO_FORMAT::cdn_BIN)));
+          this->to_string(), this->to_string(codon::IO_FORMAT::cdn_BIN)));
   }
 
   unsigned int offset = (original_len - sh_int - 1) * 2;
-  unsigned int mask_pop = to_uint(T) << offset;
+  unsigned int mask_pop = to_uint(base::T) << offset;
   codon::base popped_base =
       to_base((to_uint(this->bases) & mask_pop) >> offset);
 
@@ -196,3 +209,46 @@ void codon::Codon::reverse_inplace() {
 
   this->bases = to_uint8(reversed);
 }
+
+void set_meta(shift sh, meta_base mb) {
+  unsigned int insert = to_uint(mb) << (3 - static_cast<int>(sh))*2;
+}
+
+
+std::vector<base> codon::variants(base b, meta_base m) {
+  std::vector<base> out;
+  switch (m) {
+    case NRML: out.emplace_back(std::move(b)); break;
+    case XCLD: {
+                 for (int i{0}; i<3; i++) {
+                  out.push_back(++b);
+                  break;
+                 }
+               }
+    case STRC: {
+                 out.push_back(b);
+                 out.push_back(
+                    //01 and 10 result in 01+1 => 10
+                    //00 and 11 result in 00+1 => 01
+                    //XOR b with 01 for 00 and 11
+                    //XOR b with 10 for 01 and 10
+                    static_cast<base>(b^(((m&0b01)^((m&0b10)>>1))+1)));
+                 break;
+               };
+    case BOND: {
+                 switch (b) {
+                   case base::_: break;
+                   case base::S: out.emplace_back(base::G); out.emplace_back(base::C); break;
+                   case base::W: out.emplace_back(base::A); out.emplace_back(base::T); break;
+                   case base::N: out.emplace_back(base::A);
+                                 out.emplace_back(base::G);
+                                 out.emplace_back(base::C);
+                                 out.emplace_back(base::T);
+                                 break;
+                 }
+               };
+  }
+  return out;
+}
+
+

@@ -49,9 +49,11 @@ class Seq {
   // Returns an explicit const base iterator aimed past the last element
   const_base_iterator base_cend() const;
 
+  //TODO: How to deal with meta?
   //Returns an range over the bases in the sequence
   auto bases() { return std::ranges::subrange(base_begin(), base_end());}
 
+  //TODO: How to deal with meta?
   //Returns an const_range over the bases in the sequence
   auto bases() const { return std::ranges::subrange(base_cbegin(), base_cbegin());}
 
@@ -101,6 +103,7 @@ class Seq {
 
   // Returns the capacity of the underlying vector storing the sequence
   constexpr std::size_t capacity() const { return this->seq.capacity();}
+
   // Return a string version of the sequence with additional formating options
   std::string to_str(IO_FORMAT fmt = fna_DNA, std::string_view dlm = "") const;
 

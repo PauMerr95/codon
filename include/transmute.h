@@ -12,6 +12,7 @@ namespace codon {
   };
 
   inline constexpr std::array<Transmuter, 85> _transmute_arr{{
+    // meta_base::NRML
     {"VOID","VOID",  "-", '-'},
     {  "A",   "A",   "-", '-'},
     {  "G",   "G",   "-", '-'},
@@ -96,7 +97,7 @@ namespace codon {
     { "TTA", "UUA", "Leu", 'L'},
     { "TTG", "UUG", "Leu", 'L'},
     { "TTC", "UUC", "Phe", 'F'},
-    { "TTT", "UUU", "Phe", 'F'},
+    { "TTT", "UUU", "Phe", 'F'}
   }};
 }// namespace codon
 
