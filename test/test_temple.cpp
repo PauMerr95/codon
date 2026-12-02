@@ -129,14 +129,14 @@ void build_str_prot(){
   REQUIRE(cdn_clean_str == "Y");
   REQUIRE(cdn_clean_str_wide == "Tyr");
 
-  codon::Codon cdn_strong("TAR", TREAT::WILD); // -> TAA, TAG -> X, X
+  codon::Codon cdn_strong("TAR", TREAT::META); // -> TAA, TAG -> X, X
   codon::Codon conv_strong{codon::NRML, codon::NRML, codon::STRC};
   std::string cdn_strong_str = codon::build_str<FMT::fna_PROT>(cdn_strong, conv_strong);
   std::string cdn_strong_str_wide = codon::build_str<FMT::fna_PROT_w>(cdn_strong, conv_strong);
   REQUIRE(cdn_strong_str == "X");
   REQUIRE(cdn_strong_str_wide == "Ter");
 
-  codon::Codon cdn_weak("TAH", TREAT::WILD); // -> TAA, TAC, TAT -> X, Y, Y
+  codon::Codon cdn_weak("TAH", TREAT::META); // -> TAA, TAC, TAT -> X, Y, Y
   codon::Codon conv_weak{codon::NRML, codon::NRML, codon::XCLD};
   std::string cdn_weak_str = codon::build_str<FMT::fna_PROT>(cdn_weak, conv_weak);
   std::string cdn_weak_str_wide = codon::build_str<FMT::fna_PROT_w>(cdn_weak, conv_weak);
@@ -145,11 +145,11 @@ void build_str_prot(){
 
   std::array<conversion_tuple, 8> failing{
     // Ambigous BOND Fail -> TAA, TAG, TAC, TAT -> X, X, Y, Y
-    conversion_tuple{codon::Codon("TAN", TREAT::WILD), {codon::NRML, codon::NRML, codon::BOND}},
+    conversion_tuple{codon::Codon("TAN", TREAT::META), {codon::NRML, codon::NRML, codon::BOND}},
     // Ambigous STRC Fail -> TAG, TAC -> X, Y
-    conversion_tuple{codon::Codon("TAK", TREAT::WILD), {codon::NRML, codon::NRML, codon::STRC}},
+    conversion_tuple{codon::Codon("TAK", TREAT::META), {codon::NRML, codon::NRML, codon::STRC}},
     // Ambigous STRC Fail -> TAA, TAC -> X, Y
-    conversion_tuple{codon::Codon("TAM", TREAT::WILD), {codon::NRML, codon::NRML, codon::STRC}},
+    conversion_tuple{codon::Codon("TAM", TREAT::META), {codon::NRML, codon::NRML, codon::STRC}},
     // incomplete
     conversion_tuple{codon::Codon("GT"), codon::Codon()},
     // incomplete

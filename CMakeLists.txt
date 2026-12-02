@@ -38,6 +38,7 @@ endif()
 add_library(codon_lib
             src/codon.cpp
             src/seq.cpp
+            src/io.cpp
             src/readwrite.cpp)
 
 target_include_directories(codon_lib
@@ -96,6 +97,8 @@ add_executable(testing
     test/test_instantiator.cpp
     test/test_codon.cpp
     test/test_seq_basic.cpp
+    test/test_io.cpp
+    test/test_temple.cpp
     #test/test_seq_advanced.cpp
     #test/test_readwrite.cpp
     src/logging.cpp)

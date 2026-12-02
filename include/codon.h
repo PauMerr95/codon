@@ -83,8 +83,8 @@ inline base operator--(base& b, int){
 }
 
 enum treat_as {
-  AGCT,
-  WILD
+  BASE,
+  META
 };
 
 
@@ -186,7 +186,7 @@ inline shift operator--(shift& sh, int){
 
 //Helper function converting treat_as enum to string_view
 constexpr std::string_view enum_to_strv(const treat_as& ta) {
-  return (ta) ? "WILD" : "AGCT";
+  return (ta) ? "META" : "BASE";
 }
 
 //Helper function converting IO_FORMAT enum to string_view
@@ -270,7 +270,7 @@ class Codon {
 
   // c-style string, std::string and std::string_view constructor.
   // Codon cdn{"AGT"};
-  constexpr Codon(std::string_view bases_str, treat_as=AGCT);
+  constexpr Codon(std::string_view bases_str, treat_as=BASE);
   // Codon constructor from enum base.
   // Codon cdn{base::A};
   constexpr Codon(const base& base);
@@ -462,26 +462,26 @@ constexpr codon::Codon::Codon(std::string_view bases_str, treat_as specifier) {
   for (const char& b : bases_str) {
     switch (b) {
       case 'A': case 'B': case 'R': case '.': case '_': case '-':
-        if (specifier == WILD) {
+        if (specifier == META) {
           (generator <<= 2) |= to_uint(char_to_meta(b)); break;}
         (generator <<= 2)
           |= to_uint(codon::base::A);
         break;
 
       case 'G': case 'H': case 'K': case 'S':
-        if (specifier == WILD) {
+        if (specifier == META) {
           (generator <<= 2) |= to_uint(char_to_meta(b)); break;}
         (generator <<= 2)
           |= to_uint(codon::base::G); break;
 
       case 'C': case 'D': case 'M': case 'W':
-        if (specifier == WILD) {
+        if (specifier == META) {
           (generator <<= 2) |= to_uint(char_to_meta(b)); break;}
         (generator <<= 2)
           |= to_uint(codon::base::C); break;
 
       case 'T': case 'U': case 'V': case 'Y': case 'N':
-        if (specifier == WILD) {
+        if (specifier == META) {
           (generator <<= 2) |= to_uint(char_to_meta(b)); break;}
         (generator <<= 2)
           |= to_uint(codon::base::T); break;
@@ -494,7 +494,7 @@ constexpr codon::Codon::Codon(std::string_view bases_str, treat_as specifier) {
       }
     }
   }
-  if (specifier == WILD) {
+  if (specifier == META) {
     generator |= to_uint(codon::marker::VOID);}
   else {
     switch (bases_str.size()) {

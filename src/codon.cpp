@@ -222,8 +222,8 @@ std::vector<base> codon::variants(base b, meta_base m) {
     case XCLD: {
                  for (int i{0}; i<3; i++) {
                   out.push_back(++b);
-                  break;
                  }
+                 break;
                }
     case STRC: {
                  out.push_back(b);
@@ -232,7 +232,7 @@ std::vector<base> codon::variants(base b, meta_base m) {
                     //00 and 11 result in 00+1 => 01
                     //XOR b with 01 for 00 and 11
                     //XOR b with 10 for 01 and 10
-                    static_cast<base>(b^(((m&0b01)^((m&0b10)>>1))+1)));
+                    static_cast<base>(b^(((b&0b01)^((b&0b10)>>1))+1)));
                  break;
                };
     case BOND: {

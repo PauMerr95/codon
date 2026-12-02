@@ -119,8 +119,8 @@ void aux_enums() {
   STATIC_REQUIRE(static_cast<enum codon::meta_base>(0b10) == codon::meta_base::STRC);
   STATIC_REQUIRE(static_cast<enum codon::meta_base>(0b11) == codon::meta_base::BOND);
 
-  STATIC_REQUIRE(static_cast<enum codon::treat_as>(0b00) == codon::treat_as::AGCT);
-  STATIC_REQUIRE(static_cast<enum codon::treat_as>(0b01) == codon::treat_as::WILD);
+  STATIC_REQUIRE(static_cast<enum codon::treat_as>(0b00) == codon::treat_as::BASE);
+  STATIC_REQUIRE(static_cast<enum codon::treat_as>(0b01) == codon::treat_as::META);
 
   STATIC_REQUIRE(static_cast<int>(codon::IO_FORMAT::fna_DNA)   == 0);
   STATIC_REQUIRE(static_cast<int>(codon::IO_FORMAT::fna_RNA)   == 1);
@@ -210,18 +210,18 @@ void constr_strv() {
   constexpr codon::Codon triplet("CAT");
   STATIC_REQUIRE(triplet.to_int() == static_cast<int>(0b11'10'00'11));
 
-  constexpr codon::Codon meta_003{"AGN", codon::treat_as::WILD};
-  constexpr codon::Codon base_003{"AGN", codon::treat_as::AGCT};
+  constexpr codon::Codon meta_003{"AGN", codon::treat_as::META};
+  constexpr codon::Codon base_003{"AGN", codon::treat_as::BASE};
   STATIC_REQUIRE(meta_003.to_int() == static_cast<int>(0b00000011));
   STATIC_REQUIRE(base_003.to_int() == static_cast<int>(0b11000111));
 
-  constexpr codon::Codon meta_102{"HT.", codon::treat_as::WILD};
-  constexpr codon::Codon base_102{"HT.", codon::treat_as::AGCT};
+  constexpr codon::Codon meta_102{"HT.", codon::treat_as::META};
+  constexpr codon::Codon base_102{"HT.", codon::treat_as::BASE};
   STATIC_REQUIRE(meta_102.to_int() == static_cast<int>(0b00010011));
   STATIC_REQUIRE(base_102.to_int() == static_cast<int>(0b11011100));
 
-  constexpr codon::Codon meta_330{"NSA", codon::treat_as::WILD};
-  constexpr codon::Codon base_330{"NSA", codon::treat_as::AGCT};
+  constexpr codon::Codon meta_330{"NSA", codon::treat_as::META};
+  constexpr codon::Codon base_330{"NSA", codon::treat_as::BASE};
   STATIC_REQUIRE(meta_330.to_int() == static_cast<int>(0b00111100));
   STATIC_REQUIRE(base_330.to_int() == static_cast<int>(0b11110100));
 }
