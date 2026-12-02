@@ -109,17 +109,18 @@ void seq_constr_from_sv() {
   codon::Seq dummy{tconst::EcoliK12_recA_dna};
   std::vector<std::string_view> split_strv_dummy{tconst::create_codons()};
   for (std::size_t idx{0}; idx < split_strv_dummy.size() ;idx++) {
-    REQUIRE(dummy[idx].get_inner_as_dna() == split_strv_dummy[idx]);
+    REQUIRE(dummy[idx].to_strv() == split_strv_dummy[idx]);
   }
   codon::Seq dummy_ascii{tconst::RANDOM_ASCII, codon::IO_FORMAT::cdn_ASCII};
   for (std::size_t idx{0}; idx < dummy_ascii.size() ;idx++) {
-    REQUIRE(dummy_ascii[idx].get_inner_as_dna() == tconst::RANDOM_ASCII_strv_vec[idx]);
+    REQUIRE(dummy_ascii[idx].to_strv() == tconst::RANDOM_ASCII_strv_vec[idx]);
   }
   // Not implemented yet in seq.cpp
   REQUIRE_THROWS(codon::Seq(tconst::EcoliK12_recA_dna, codon::IO_FORMAT::cdn_BIN));
   REQUIRE_THROWS(codon::Seq(tconst::EcoliK12_recA_dna, codon::IO_FORMAT::cdn_NUM));
   REQUIRE_THROWS(codon::Seq(tconst::EcoliK12_recA_dna, codon::IO_FORMAT::fna_RNA));
   REQUIRE_THROWS(codon::Seq(tconst::EcoliK12_recA_dna, codon::IO_FORMAT::fna_PROT));
+  REQUIRE_THROWS(codon::Seq(tconst::EcoliK12_recA_dna, codon::IO_FORMAT::fna_PROT_w));
 }
 
 void seq_constr_from_size() {
@@ -149,8 +150,8 @@ void seq_getter_subscript() {
   codon::Seq sequence{tconst::EcoliK12_recA_dna};
   const codon::Codon const_cdn_start{sequence[0]};
   codon::Codon mut_cdn_end{sequence[353]};
-  REQUIRE(const_cdn_start.to_str() == "ATG");
-  REQUIRE(mut_cdn_end.to_str() == "TAA");
+  REQUIRE(const_cdn_start.to_string() == "ATG");
+  REQUIRE(mut_cdn_end.to_string() == "TAA");
 }
 
 void seq_getter_sizes() {
@@ -180,7 +181,7 @@ void seq_getter_to_str() {
       });
   REQUIRE(fragmented.to_str(codon::fna_DNA, "-") == concatenated);
   codon::Seq full{tconst::EcoliK12_recA_dna};
-  REQUIRE(full.to_str(codon::IO_FORMAT::fna_PROT, "-") == tconst::EcoliK12_recA_prot);
+  REQUIRE(full.to_str(codon::IO_FORMAT::fna_PROT_w, "-") == tconst::EcoliK12_recA_prot);
   REQUIRE(full.to_str(codon::IO_FORMAT::fna_RNA, "-") == tconst::EcoliK12_recA_rna);
 }
 
@@ -293,19 +294,19 @@ test::Result verify_pop_codon() {
   // ~~~~~~~~~~~~^^^~~~~~~~~~~~~~~
   codon::Codon popped = sequence.pop_codon(std::next(sequence.begin(), 3));
   REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-AGC-TTT-AGC");
-  REQUIRE(popped.get_inner_as_dna() == "CTA");
+  REQUIRE(popped.to_strv() == "CTA");
 
   // AAA-GGG-GCC-AGC-TTT-AGC
   // ~~~~~~~~~~^~^^~~~~~~~~~~~
   popped = sequence.pop_codon(std::next(sequence.base_begin(), 8));
   REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-TTT-AGC");
-  REQUIRE(popped.get_inner_as_dna() == "CAG");
+  REQUIRE(popped.to_strv() == "CAG");
 
   // AAA-GGG-GCC-TTT-AGC
   // ~~~~~~~~~^^~~~~~~~~~~~~
   popped = sequence.pop_codon(std::next(sequence.base_begin(), 7), 2);
   REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GTT-TAG-C");
-  REQUIRE(popped.get_inner_as_dna() == "CC");
+  REQUIRE(popped.to_strv() == "CC");
 
   return test::Result::Pass;
 }
@@ -317,19 +318,19 @@ test::Result verify_pop_base() {
   // ~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
   codon::base popped = sequence.pop_base(std::next(sequence.base_begin(), 9));
   REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-AAA-AAA-AAA-AAG-AAT-AAA-AA");
-  REQUIRE(codon::base_to_char(popped) == 'C');
+  REQUIRE(codon::enum_to_strv(popped) == 'C');
 
   // AAA-AAA-AAA-AAA-AAG-AAT-AAA-AA
   // ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~
   popped = sequence.pop_base(std::next(sequence.base_begin(), 14));
   REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-AAA-AAA-AAA-AAA-ATA-AAA-A");
-  REQUIRE(codon::base_to_char(popped) == 'G');
+  REQUIRE(codon::enum_to_strv(popped) == 'G');
 
   // AAA-AAA-AAA-AAA-AAA-ATA-AAA-A
   // ~~~~~~~~~~~~~~~~~~~~~^~~~~~~~
   popped = sequence.pop_base(std::next(sequence.base_begin(), 16));
   REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-AAA-AAA-AAA-AAA-AAA-AAA");
-  REQUIRE(codon::base_to_char(popped) == 'T');
+  REQUIRE(codon::enum_to_strv(popped) == 'T');
 
   return test::Result::Pass;
 }

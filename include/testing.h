@@ -1,9 +1,30 @@
 #pragma once
-#include <catch2/catch_test_macros.hpp>
+#include <format>
 #include <string_view>
 #include <vector>
 #include <ranges>
 #include <iterator>
+
+#include <catch2/catch_tostring.hpp>
+#include "codon.h"
+
+template<>
+struct Catch::StringMaker<codon::Codon> {
+  static std::string convert(const codon::Codon& cdn) {
+    if (cdn.is_meta()) {
+      return std::format(
+          "Meta({},{},{})",
+          codon::enum_to_strv(cdn.get_meta(codon::shift::ZERO)),
+          codon::enum_to_strv(cdn.get_meta(codon::shift::ONE)),
+          codon::enum_to_strv(cdn.get_meta(codon::shift::TWO)));
+    } else {
+      return std::format(
+          "Codon('{}'|0b{})",
+          cdn.to_strv(), cdn.to_bin().to_string());
+    }
+  }
+};
+
 
 namespace test {
 
@@ -44,6 +65,11 @@ Result seq_adv_ranges_integration();
 
 
 // === Readwrite Tests ===
+// Main wrapper for temple.h
+
+Result temple_main_test();
+
+// === Readwrite Tests ===
 
 // Main wrapper test for readwrite.h and readwrite.cpp
 Result readwrite_main_test();
@@ -53,9 +79,15 @@ Result readwrite_load_cdn();
 Result readwrite_save_fna();
 Result readwrite_save_cdn();
 
+// === IO Tests ===
+// Main wrapper test for io.h and io.cpp
+
+Result io_main_test();
+Result test_io_FileSource();
+
 namespace constants {
   //>NC_000913.3:c2823769-2822708 recA [organism=Escherichia coli str. K-12 substr. MG1655] [GeneID=947170] [chromosome=]
-  const std::string_view EcoliK12_recA_dna =
+  constexpr std::string_view EcoliK12_recA_dna =
     "ATGGCTATCGACGAAAACAAACAGAAAGCGTTGGCGGCAGCACTGGGCCAGATTGAGAAACAATTTGGTA"
 //0   "ATG GCT ATC GAC GAA AAC AAA CAG AAA GCG TTG GCG GCA GCA CTG GGC CAG ATT GAG AAA CAA TTT GGT"
     "AAGGCTCCATCATGCGCCTGGGTGAAGACCGTTCCATGGATGTGGAAACCATCTCTACCGGTTCGCTTTC"
@@ -149,7 +181,7 @@ namespace constants {
     auto chunks = chunked(EcoliK12_recA_dna);
     std::vector<std::string_view> v;
     v.reserve(chunks.size());
-    std::ranges::copy(chunks, std::back_inserter(v));
+    std::copy(chunks.begin(), chunks.end(), std::back_inserter(v));
     return v;
   }
 }  // namespace constants

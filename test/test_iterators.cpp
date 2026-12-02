@@ -39,7 +39,7 @@ AGACCTACTGCCTCCTTTGAAATTCCCCAAAAAAAGGTTTTCCATTTTTCTAAAGCTCAGGGAAATCCTG\
 
 constexpr inline int TESTSET_SIZE{10}; // AT LEAST TWO !!
 
-test::Result test::iterator_test() {
+test::Result test::seq_adv_iterators() {
   vec_iter iterators = create_iterators();
   check_iterator_accession(iterators);
   check_iterator_comparisons(iterators);
