@@ -1,4 +1,10 @@
+#include <algorithm>
+#include <cstddef>
+#include <exception>
+#include <filesystem>
 #include <iostream>
+#include <stdexcept>
+#include <format>
 // #include <chrono>
 // #include <exception>
 // #include <filesystem>
@@ -7,10 +13,29 @@
 // #include <stdexcept>
 // #include <thread>
 
+#include "io.h"
 // #include "cl_arg.h"
 // #include "seq.h"
 
+using namespace codon::io;
+
 int main(int argc, char* argv[]) {
+  try {
+    if (argc != 2)
+      throw std::runtime_error("Wrong number of arguments provided");
+    auto fs = FileSource(std::filesystem::path(argv[1]));
+    std::array<std::byte, 100> arr_bytes{};
+    std::span<std::byte> buffer(arr_bytes);
+    auto n = fs.read(buffer);
+    std::cout
+      << std::format(
+        "Read {} bytes from {} ... \n", n, argv[1]);
+    std::ranges::for_each(buffer, [](std::byte b) {
+        std::cout << static_cast<char>(b);
+        });
+  } catch(std::exception& err) {
+    std::cout << err.what() << std::endl;
+  }
   std::cout << "CLI COMMENTED OUT FOR REFACTOR" << std::endl;
 /*
   std::cout << "Current Path:" << std::filesystem::current_path() << "\n";
