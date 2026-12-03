@@ -37,7 +37,7 @@ Result test::temple_main_test() {
 
   func_find_max_occurence();
   func_decay_wild();
-  // func_convert();
+  func_convert();
   //func_build_str();
   return Result::Pass;
 }
@@ -311,26 +311,49 @@ void func_decay_wild(){
     codon::Codon{"CGT"},
     codon::Codon{"GGT"}
   };
-// { Codon('GAC'|0b11010010),
-//   Codon('CAC'|0b11100010),
-//   Codon('GCC'|0b11011010),
-//   Codon('CCC'|0b11101010),
-//
-//   Codon('GAC'|0b11010010),
-//   Codon('CAC'|0b11100010),
-//   Codon('GCC'|0b11011010),
-//   Codon('CCC'|0b11101010),
-//
-//   Codon('GAA'|0b11010000),
-//   Codon('CAA'|0b11100000),
-//   Codon('GCA'|0b11011000),
-//   Codon('CCA'|0b11101000) }
-//
-//   unordered elements are { Codon('CAA'|0b11100000), Codon('GAA'|0b11010000),
-//   Codon('CGA'|0b11100100), Codon('GGA'|0b11010100), Codon('CAC'|0b11100010),
-//   Codon('GAC'|0b11010010), Codon('CGC'|0b11100110), Codon('GGC'|0b11010110),
-//   Codon('CAT'|0b11100011), Codon('GAT'|0b11010011), Codon('CGT'|0b11100111),
-//   Codon('GGT'|0b11010111) }
   REQUIRE(result.size() == expected.size());
   REQUIRE_THAT(result, Catch::Matchers::UnorderedRangeEquals(expected));
+}
+
+auto inline test_converter = [](const int& init, const char& conv, auto out){
+  for(int i{0}; i<3; ++i) {
+    *out++ = init + static_cast<int>(conv)*i;
+  }
+};
+
+void func_convert() {
+  using namespace codon;
+  constexpr std::array<int, 3> expected_int{1, 100, 199};
+  char conversion_v{'c'}; //0x63
+  int init{1};
+  auto result_int = convert<std::array<int, 3>>(init, conversion_v, test_converter);
+  REQUIRE(result_int == expected_int);
+
+  std::vector<Codon> expected_cdn_vec{
+    Codon{"AAT"},
+    Codon{"AGT"},
+    Codon{"ACT"},
+    Codon{"ATT"},
+  };
+  Codon cdn{"ANT"};
+  Codon meta{"ANT", treat_as::META};
+  auto result_cdn_vec = convert(cdn, meta, decay_wild, expected_cdn_vec.size());
+  REQUIRE_THAT(result_cdn_vec, Catch::Matchers::UnorderedRangeEquals(expected_cdn_vec));
+
+  using result_t = std::array<codon::Codon, 18>;
+  result_t expected_cdn_arr{
+    Codon{"AGA"}, Codon{"CGA"},
+    Codon{"AGG"}, Codon{"CGG"},
+    Codon{"AGC"}, Codon{"CGC"},
+    Codon{"ACA"}, Codon{"CCA"},
+    Codon{"ACG"}, Codon{"CCG"},
+    Codon{"ACC"}, Codon{"CCC"},
+    Codon{"ATA"}, Codon{"CTA"},
+    Codon{"ATG"}, Codon{"CTG"},
+    Codon{"ATC"}, Codon{"CTC"},
+  };
+  cdn = Codon{"MBV"};
+  meta = Codon{"MBV", treat_as::META};
+  auto result_cdn_arr = convert<result_t>(cdn, meta, codon::decay_wild);
+  REQUIRE_THAT(result_cdn_arr, Catch::Matchers::UnorderedRangeEquals(expected_cdn_arr));
 }

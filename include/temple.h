@@ -4,6 +4,7 @@
 #include <ranges>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 #include <concepts>
@@ -24,13 +25,39 @@ template<typename T>
 concept Hashable = requires (const T& key) {
   { std::hash<T>{}(key) } -> std::convertible_to<std::size_t>;
 };
+template<typename C>
+concept reservable = requires(C& container, std::size_t n) {container.reserve(n);};
 
-template<template<class...> class C = std::vector,
-         typename T, typename M, typename F>
-           requires std::invocable<F, const T&, const M&, std::back_insert_iterator<C<T>>>
-C<T> convert(const T& base, const M& matrix, F&& fn) {
-  C<T> out;
-  std::invoke(fn, base, matrix, std::back_insert_iterator(out));
+template<typename C>
+concept back_insertable =
+  std::default_initializable<C> &&
+  requires(C& container, typename C::value_type v){ container.push_back(std::move(v)); };
+
+template<typename C>
+concept fixed_writable =
+  !back_insertable<C> && std::default_initializable<C> &&
+  std::ranges::output_range<C, std::ranges::range_value_t<C>>;
+
+template<typename C>
+constexpr auto output_iterator_for(C& c){
+  if constexpr (back_insertable<C>) return std::back_insert_iterator(c);
+  else return std::ranges::begin(c);
+}
+template<typename C>
+using output_iterator_for_t = decltype(output_iterator_for(std::declval<C&>()));
+
+template<typename Container = void,
+         typename T, typename M, typename F,
+         typename Out = std::conditional_t<std::is_void_v<Container>,
+                                           std::vector<T>, Container>>
+         requires (back_insertable<Out> || fixed_writable<Out>) &&
+                  std::invocable<F, const T&, const M&, output_iterator_for_t<Out>>
+[[nodiscard]] Out convert(const T& base, const M& matrix, F&& fn, std::size_t reserve_hint = 0) {
+  Out out{};
+  if constexpr (reservable<Out>) {
+    if (reserve_hint > 0) out.reserve(reserve_hint);
+  }
+  std::invoke(std::forward<F>(fn), base, matrix, output_iterator_for(out));
   return out;
 }
 
