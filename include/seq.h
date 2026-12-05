@@ -49,11 +49,9 @@ class Seq {
   // Returns an explicit const base iterator aimed past the last element
   const_base_iterator base_cend() const;
 
-  //TODO: How to deal with meta?
   //Returns an range over the bases in the sequence
   auto bases() { return std::ranges::subrange(base_begin(), base_end());}
 
-  //TODO: How to deal with meta?
   //Returns an const_range over the bases in the sequence
   auto bases() const { return std::ranges::subrange(base_cbegin(), base_cbegin());}
 
@@ -109,6 +107,7 @@ class Seq {
 
   // Returns the bases stored in the sequence in O(1)
   // Assumes that every Codon expect for the first and last Codon are full.
+  // Assumes that there is not meta_codon / wildcards in the sequence
   constexpr std::size_t length() const;
 
   // Returns a const reference to the last codon stored
@@ -120,8 +119,9 @@ class Seq {
   constexpr const codon::Codon& front() const { return *this->seq.data();}
   // Returns a mutable reference to the first codon stored
   constexpr codon::Codon& front() { return *this->seq.data();}
+
   // Returns the bases stored in the sequence in O(n)
-  // Will also work on "gap-y" sequences
+  // Will also work on wild sequences
   constexpr std::size_t trulength() const {
     return std::accumulate(seq.begin(), seq.end(), std::size_t{0},
         [](std::size_t acc, const codon::Codon& cdn){ return acc + cdn.length();}
@@ -130,119 +130,152 @@ class Seq {
 
   // Insert base at the specified position
   // Previous base and right-hand terminus is shifted right
+  // WARNING: Does not handle wild sequences at the moment
   void insert_base(codon::Seq::base_iterator it, codon::base base);
 
   // Insert codon at the specified position
   // Previous codon and right-hand terminus is shifted right
+  // WARNING: Does not handle wild sequences at the moment
   void insert_codon(codon::Seq::iterator it, codon::Codon codon);
   void insert_codon(codon::Seq::base_iterator it, codon::Codon codon);
 
   // Insert sequence at the specified position
   // Previous codon and right-hand terminus is shifted right
+  // WARNING: Does not handle wild sequences at the moment
   void insert_seq(codon::Seq::iterator it, const codon::Seq& other);
   void insert_seq(codon::Seq::base_iterator it, const codon::Seq& other);
 
   //Appends a base to the end of the sequence
+  // WARNING: Does not handle wild sequences at the moment
   void push_back(codon::base base);
 
   //Appends a codon to the end of the sequence
+  // WARNING: Does not handle wild sequences at the moment
   void push_back(codon::Codon codon);
 
   //Appends a sequence to the end of the sequence
+  // WARNING: Does not handle wild sequences at the moment
   void push_back(codon::Seq seq);
 
   //Removes and returns the base specified
+  // WARNING: Does not handle wild sequences at the moment
   codon::base pop_base(codon::Seq::base_iterator it);
 
   //Removes and returns the codon segment specified
+  // WARNING: Does not handle wild sequences at the moment
   codon::Codon pop_codon(codon::Seq::base_iterator it, int size_cut = 3);
   //Removes and returns the codon specified
+  // WARNING: Does not handle wild sequences at the moment
   codon::Codon pop_codon(codon::Seq::iterator it);
 
   //Removes and returns a subsequence specified by a start (codon level) and a size of the excision
   //Will throw if edge is reached.
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq pop_seq(codon::Seq::iterator it_start, std::ptrdiff_t size_cut_bp);
   //Removes and returns a subsequence specified by a start (base level) and a size of the excision
   //Will throw if edge is reached.
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq pop_seq(codon::Seq::base_iterator it_start, std::ptrdiff_t size_cut_bp);
 
   //Removes and returns a subsequence specified by a start and end iterator
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq pop_seq(codon::Seq::iterator it_start, codon::Seq::iterator it_end);
 
   //Removes and returns a subsequence specified by a start and end iterator
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq pop_seq(codon::Seq::base_iterator bIt_start, codon::Seq::base_iterator bIt_end);
   //Returns a subsequence specified by a start and end iterator (codon level)
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq subseq(codon::Seq::iterator it_start,
                     codon::Seq::iterator it_end) const;
   //Returns a subsequence specified by a start and end iterator (base level)
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq subseq(codon::Seq::const_base_iterator bIt_start,
                     codon::Seq::const_base_iterator bIt_end) const;
 
   // Copies and returns a left-shifted variant
   // Will be ignored if first Codon is full
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq lshift(std::size_t amount = 1);
 
   // Copies and returns a right-shifted variant
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq rshift(std::size_t amount = 1);
 
   // Left shift the sequence inplace
   // Will be ignored if first Codon is full
+  // WARNING: Does not handle wild sequences at the moment
   void lshift_inplace(std::size_t amount = 1);
 
   // Right shift the sequence inplace
+  // WARNING: Does not handle wild sequences at the moment
   void rshift_inplace(std::size_t amount = 1);
 
   //Copies and returns a reversed variant of the entire sequence
   // - shallow (Codon Level)
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq reverse() const;
 
   //Copies and returns a reversed variant of the entire sequence
   // - deep (Base Level)
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq deep_reverse() const;
 
   //Reverses the entire sequence inplace - shallow (Codon Level)
+  // WARNING: Does not handle wild sequences at the moment
   void reverse_inplace();
 
   //Reverses the entire sequence inplace
   // - deep (Base Level)
+  // WARNING: Does not handle wild sequences at the moment
   void deep_reverse_inplace();
 
   //Copies and returns a reversed variant of the specified sequence
   // - shallow (Codon Level)
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq reverse(const_iterator it_start,
                      const_iterator it_end) const;
 
   //Copies and returns a reversed variant of the specified sequence
   // - shallow (Base Level)
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq deep_reverse(const_base_iterator bIt_start,
                           const_base_iterator bIt_end) const;
 
 
   //Reverses the specified range of the sequence inplace
   // - shallow (Codon Level)
+  // WARNING: Does not handle wild sequences at the moment
   void reverse_inplace(iterator it_start, iterator it_end);
 
   //Reverses the specified range of the sequence inplace
   // - shallow (Codon Level)
+  // WARNING: Does not handle wild sequences at the moment
   void deep_reverse_inplace(base_iterator bIt_start,
                             base_iterator it_end);
 
   //Copies and returns a flipped variant of the sequence
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq flip() const;
 
   //Copies and returns a variant sequence with the specified range flipped
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq flip(codon::Seq::const_iterator it_start, codon::Seq::const_iterator it_end) const;
 
   //Copies and returns a variant sequence with the specified range flipped
+  // WARNING: Does not handle wild sequences at the moment
   codon::Seq flip(codon::Seq::const_base_iterator bIt_start, codon::Seq::const_base_iterator bIt_end) const;
 
   //Flips the sequence inplace
+  // WARNING: Does not handle wild sequences at the moment
   void flip_inplace();
 
   //Flips the specified range of the sequence inplace
+  // WARNING: Does not handle wild sequences at the moment
   void flip_inplace(codon::Seq::iterator it_start, codon::Seq::iterator it_end);
 
   //Flips the specified range of the sequence inplace
+  // WARNING: Does not handle wild sequences at the moment
   void flip_inplace(codon::Seq::base_iterator bIt_start, codon::Seq::base_iterator bIt_end);
 
 
@@ -398,14 +431,15 @@ class Seq {
     std::vector<codon::Codon>::const_iterator to_vec_const_iter() const {
       return std::vector<codon::Codon>::const_iterator(_ptr);
     }
-  };
-};
+  }; // class Seq::basic_base_iterator
+}; // class Seq
 
 }  // namespace codon
 
 
 
 // DEFINITIONS
+
 constexpr std::size_t codon::Seq::length() const {
     const std::size_t n = seq.size();
     if (n == 0) return 0;

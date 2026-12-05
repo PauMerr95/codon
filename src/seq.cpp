@@ -318,6 +318,7 @@ void codon::Seq::flip_inplace(codon::Seq::base_iterator bIt_start,
 
 // Inserts a base at the specified location
 // Expensive operation
+// WARNING: Does not handle wild sequences at the moment
 void codon::Seq::insert_base(codon::Seq::base_iterator it, codon::base base){
   try {
     codon::Codon& insert_loc = *it.get_ptr();
@@ -364,6 +365,7 @@ void codon::Seq::insert_base(codon::Seq::base_iterator it, codon::base base){
 // Inserts a base at the specified location using a base_iterator.
 // Allows for the insertion in the middle or end of a codon.
 // Expensive operation
+// WARNING: Does not handle wild sequences at the moment
 void Seq::insert_codon(codon::Seq::base_iterator it,
                        codon::Codon codon) {
   try {
@@ -403,6 +405,7 @@ void Seq::insert_codon(codon::Seq::base_iterator it,
 
 // Inserts a codon at the specified location using a iterator.
 // Expensive operation
+// WARNING: Does not handle wild sequences at the moment
 void Seq::insert_codon(codon::Seq::iterator it,
                        codon::Codon codon) {
   while (it != this->end()) {
@@ -416,6 +419,7 @@ void Seq::insert_codon(codon::Seq::iterator it,
   }
 }
 
+// WARNING: Does not handle wild sequences at the moment
 void Seq::insert_seq(codon::Seq::iterator it, const codon::Seq& other) {
   if (!other.size())
     throw std::runtime_error(
@@ -440,6 +444,7 @@ void Seq::insert_seq(codon::Seq::iterator it, const codon::Seq& other) {
   }
 }
 
+// WARNING: Does not handle wild sequences at the moment
 void Seq::insert_seq(codon::Seq::base_iterator bIt, const codon::Seq& other) {
   if (!other.size())
     throw std::runtime_error(
@@ -527,6 +532,7 @@ void Seq::push_back(Codon codon) {
   }
 }
 
+// WARNING: Does not handle wild sequences at the moment
 void Seq::push_back(Seq sequence) {
   if (this->seq.empty()) {
     for (Codon& curr_codon : sequence.seq) {
@@ -546,6 +552,7 @@ void Seq::push_back(Seq sequence) {
   });
 }
 
+// WARNING: Does not handle wild sequences at the moment
 base Seq::pop_base(base_iterator b_it) {
   base popped_base = b_it.get_ptr()->pop(b_it.get_shift());
   auto cdn_it_pop = Seq::iterator(b_it.get_ptr());
@@ -560,6 +567,7 @@ base Seq::pop_base(base_iterator b_it) {
 }
 
 
+// WARNING: Does not handle wild sequences at the moment
 Codon Seq::pop_codon(base_iterator b_it, int size_cut) {
   if (size_cut > 3 || size_cut < 1) throw std::runtime_error(std::format(
       "SEQ_ERR: Invalid Input in Seq::pop_codon(base_iter, size_cut)\n"
@@ -606,19 +614,23 @@ Codon Seq::pop_codon(base_iterator b_it, int size_cut) {
   return popped_codon;
 }
 
+// WARNING: Does not handle wild sequences at the moment
 codon::Codon Seq::pop_codon(codon::Seq::iterator it) {
   Codon popped_codon{*it};
   this->seq.erase(it.to_vec_iter());
   return popped_codon;
 }
 
+// WARNING: Does not handle wild sequences at the moment
 codon::Seq Seq::pop_seq(codon::Seq::iterator it_start, std::ptrdiff_t size_cut_bp) {
   return this->pop_seq(it_start, it_start + size_cut_bp);
 }
+// WARNING: Does not handle wild sequences at the moment
 codon::Seq Seq::pop_seq(codon::Seq::base_iterator bIt_start, std::ptrdiff_t size_cut_bp) {
   return this->pop_seq(bIt_start, bIt_start + size_cut_bp);
 }
 
+// WARNING: Does not handle wild sequences at the moment
 codon::Seq Seq::pop_seq(codon::Seq::iterator it_start, codon::Seq::iterator it_end) {
   //TODO: Improve performance by making this one pass:
   Seq popped_seq = this->subseq(it_start, it_end);
@@ -626,6 +638,7 @@ codon::Seq Seq::pop_seq(codon::Seq::iterator it_start, codon::Seq::iterator it_e
   return popped_seq;
 }
 
+// WARNING: Does not handle wild sequences at the moment
 codon::Seq Seq::pop_seq(codon::Seq::base_iterator bIt_start, codon::Seq::base_iterator bIt_end) {
   //TODO: Improve performance by making this one pass:
   Seq popped_seq = this->subseq(bIt_start, bIt_end);
@@ -668,6 +681,7 @@ codon::Seq Seq::pop_seq(codon::Seq::base_iterator bIt_start, codon::Seq::base_it
   return popped_seq;
 }
 
+// WARNING: Does not handle wild sequences at the moment
 codon::Seq Seq::subseq(codon::Seq::iterator it_start,
                        codon::Seq::iterator it_end) const {
   Seq subsequence(static_cast<std::size_t>(it_end - it_start));
@@ -678,6 +692,7 @@ codon::Seq Seq::subseq(codon::Seq::iterator it_start,
   return subsequence;
 }
 
+// WARNING: Does not handle wild sequences at the moment
 codon::Seq Seq::subseq(codon::Seq::const_base_iterator bIt_start,
                        codon::Seq::const_base_iterator bIt_end) const {
   Seq subsequence(static_cast<std::size_t>(bIt_end.get_ptr() - bIt_start.get_ptr()));
