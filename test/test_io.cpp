@@ -1,9 +1,11 @@
 #include "catch2/catch_test_macros.hpp"
 #include "io.h"
 #include "testing.h"
+#include "cdn_errors.h"
+
 #include <array>
 #include <cstddef>
-#include <cstdint>
+
 #include <filesystem>
 #include <ios>
 #include <string>
@@ -130,7 +132,7 @@ test::Result test::test_io_FileSource() {
     CHECK(src.tell() == src.size());
   }
   SECTION("FileSource - seek past EOF throws CodonIOError") {
-    REQUIRE_THROWS_AS(src.seek(src.size()+1), CodonIOError);
+    REQUIRE_THROWS_AS(src.seek(src.size()+1), codon::CodonIOError);
   }
   return Result::Pass;
 }

@@ -3,7 +3,6 @@
 
 #include <format>
 #include <plog/Log.h>
-#include <stdexcept>
 #include <string>
 
 using namespace codon;
@@ -30,21 +29,20 @@ std::string Codon::to_string(IO_FORMAT fmt, const Codon& meta) const {
       case cdn_ASCII: break;
     }
   }
-  throw std::runtime_error(std::format(
-        "CDN_ERROR: to_str() received invalid argument combination:\n"
-        "format: {} | meta: {}", enum_to_strv(fmt), meta.to_int()
-        ));
+  throw CodonError(errc::CDN, "Codon::to_string(IO_FORMAT fmt, const Codon& meta)",
+                   std::format("Invalid argument combination:\n"
+                               "format: {} | meta: {}",
+                               enum_to_strv(fmt), meta.to_strv(cdn_BIN)));
 }
 //Inserts a base on the right side.
 //@param codon::base: base to be inserted
 //@throws runtime_error: if codon is already full
 void codon::Codon::insert_right(codon::base base) {
   int len = this->length();
-  if (len > 2) throw std::runtime_error(std::format(
-        "CDN_ERROR: insert_right(base)\n"
-        "insert_right({}) used on already full codon.\n"
-        "Did you mean to use squeeze_right?",
-        enum_to_strv(base)));
+  if (len > 2)
+    throw CodonError(errc::CDN, "Codon::insert_right(base)",
+        "Used on already full codon. Did you mean to use squeeze_right?");
+
   unsigned int base_uint{to_uint(base)};
 
   unsigned int codon = to_uint(this->bases) << 2;
@@ -65,11 +63,9 @@ void codon::Codon::insert_right(codon::base base) {
 //@throws runtime_error: if codon is already full
 void codon::Codon::insert_left(codon::base base) {
   int len {this->length()};
-  if (len > 2) throw std::runtime_error(std::format(
-        "CDN_ERROR: insert_left(base)\n"
-        "insert_left({}) used on already full codon.\n"
-        "Did you mean to use squeeze_left?",
-        enum_to_strv(base)));
+  if (len > 2)
+    throw CodonError(errc::CDN, "Codon::insert_left(base)",
+        "Used on already full codon. Did you mean to use squeeze_left?");
   unsigned int codon {to_uint8(this->bases)};
   switch (++len) {
     case 1: {
@@ -99,10 +95,8 @@ void codon::Codon::insert_left(codon::base base) {
 //@return codon::base: dropped base previously in shift::ZERO
 codon::base codon::Codon::squeeze_right(codon::base new_base) {
   if (!this->is_full()) {
-    throw std::runtime_error(std::format(
-        "squeeze_right({}) used on codon that is not full.\n"
-        "Did you mean to use insert_right",
-        enum_to_strv(new_base)));
+    throw CodonError(errc::CDN, "Codon::squeeze_right(base)",
+        "Used on incomplete codon. Did you mean to use insert_right?");
   }
   unsigned int codon{to_uint(this->bases)};
   enum codon::base dropped_base = to_base(
@@ -120,10 +114,8 @@ codon::base codon::Codon::squeeze_right(codon::base new_base) {
 //@return codon::base: dropped base previously in shift::ZERO
 codon::base codon::Codon::squeeze_left(codon::base new_base) {
   if (!this->is_full()) {
-    throw std::runtime_error(std::format(
-        "squeeze_left({}) used on codon that is not full.\n"
-        "Did you mean to use insert_left",
-        enum_to_strv(new_base)));
+    throw CodonError(errc::CDN, "Codon::squeeze_left(base)",
+        "Used on incomplete codon. Did you mean to use insert_left?");
   }
   unsigned int codon{to_uint(this->bases)};
   enum codon::base dropped_base =
@@ -140,22 +132,17 @@ codon::base codon::Codon::squeeze_left(codon::base new_base) {
 codon::base codon::Codon::pop(codon::shift shift) {
   int original_len{this->length()};     // 0 1 2
   if (!original_len) {
-    throw std::runtime_error(std::format(
-          "Codon::pop('{}') called on VOID Codon."
-          "Codon: '{}' | '{}'",
-          static_cast<int>(shift),
-          this->to_string(), this->to_string(codon::IO_FORMAT::cdn_BIN)));
+    throw CodonError(errc::CDN, "Codon::pop(shift)",
+        "Called on empty Codon or Meta Codon. For removing meta_bases use set_base(shift, NRML)");
   }
 
   int sh_int = static_cast<int>(shift); // 1 2 3
   if (shift == codon::shift::MAX_SHIFT) sh_int = original_len - 1;
 
   if (original_len <= sh_int) {
-    throw std::runtime_error(std::format(
-          "Codon::pop('{}') called on a Codon of length '{}'."
-          "Codon: '{}' | '{}'",
-          static_cast<int>(shift), this->length(),
-          this->to_string(), this->to_string(codon::IO_FORMAT::cdn_BIN)));
+    throw CodonError(errc::CDN, "Codon::pop(shift)",
+        std::format("Passed shift '{}' exceeds Codon length\n"
+                    "Codon: {}", sh_int, this->to_strv(cdn_BIN)));
   }
 
   unsigned int offset = (original_len - sh_int - 1) * 2;

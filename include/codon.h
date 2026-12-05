@@ -1,6 +1,5 @@
 #pragma once
 
-#include "transmute.h"
 #include <vector>
 #include <bitset>
 #include <cstddef>
@@ -9,6 +8,9 @@
 #include <string>
 #include <string_view>
 #include <format>
+
+#include "transmute.h"
+#include "cdn_errors.h"
 
 namespace codon {
 
@@ -250,9 +252,8 @@ constexpr meta_base char_to_meta(const char& c) {
   if (c == 'B' || c == 'H' || c == 'D' || c == 'V') return meta_base::XCLD;
   if (c == 'R' || c == 'K' || c == 'M' || c == 'Y') return meta_base::STRC;
   if (c == 'N' || c == '_' || c == '.' || c == 'S' || c == 'W')  return meta_base::BOND;
-  throw std::invalid_argument(std::format(
-        "CDN_ERROR: char_to_meta\n"
-        "Received character '{}' for conversion, which could not be handled", c));
+  throw CodonError(errc::CDN, "char_to_meta(const char&)",
+      std::format("Received unconvertable character: '{}'", c));
 }
 
 std::vector<base> variants(base b, meta_base m);
@@ -459,10 +460,8 @@ constexpr codon::Codon::Codon(std::string_view bases_str, treat_as specifier) {
     return;
   }
   if (bases_str.size() > 3) {
-    throw std::invalid_argument(
-      std::format(
-        "Encountered invalid char length during codon creation: "
-        "'{}'", bases_str));
+    throw CodonError(errc::CDN, "Codon(string_view, treat_as)",
+      std::format("Invalid char length during codon creation for '{}'", bases_str));
   }
   unsigned int generator{0};
   for (const char& b : bases_str) {
@@ -492,12 +491,8 @@ constexpr codon::Codon::Codon(std::string_view bases_str, treat_as specifier) {
         (generator <<= 2)
           |= to_uint(codon::base::T); break;
 
-      default: {
-        throw std::invalid_argument(
-            std::format(
-              "Encountered invalid character during codon "
-              "creation: '{}'", b));
-      }
+      default: throw CodonError(errc::CDN, "Codon(string_view, treat_as)",
+          std::format("Invalid char length during codon creation for '{}'", bases_str));
     }
   }
   if (specifier == META) {
@@ -533,7 +528,7 @@ constexpr bool is_valid_enc(const char& enc_char) {
 //singlet, dubplet and triplets are converted by addition/substraction of fixed distances -34, -26 and +1;
 constexpr Codon::Codon(char enc_char) {
   if (!is_valid_enc(enc_char)) {
-    throw std::invalid_argument(
+    throw CodonError(errc::CDN, "Codon(char)",
       std::format("Failed to generate Codon from encoded character '{}'", enc_char));
   }
   if (enc_char <= ENCODED_HIGH_BASE1) {
@@ -566,10 +561,11 @@ constexpr std::string_view Codon::to_strv(IO_FORMAT fmt) const {
     case fna_DNA: return _transmute().dna;
     case fna_RNA: return _transmute().rna;
     case fna_PROT_w: return _transmute().prot_w;
-    default: throw std::runtime_error(std::format(
-                    "CDN_ERROR: to_strv used with IO_FORMAT::{}\n"
-                    "This conversion would return an invalid or impractible type for string_view",
-                    to_strv(fmt)));
+    default:
+      throw CodonError(errc::CDN, "Codon::to_strv(IO_FORMAT)",
+        std::format("Conversion with {} would return an invalid"
+                    "or impractible type for string_view",
+                    enum_to_strv(fmt)));
   }
 }
 constexpr bool Codon::is_complement_of(const Codon& other) const {
@@ -584,10 +580,10 @@ constexpr bool Codon::is_complement_of(const Codon& other) const {
     case 2: return ((flipd_bases | to_uint(mask::r_half)) == (other_bases | to_uint(mask::r_half)));
     case 3: return ((flipd_bases | ~to_uint(mask::marker)) == (other_bases | ~to_uint(mask::marker)));
   }
-  throw std::runtime_error(std::format(
-        "CRITICAL: Illegal State in Codon::is_complement() reached\n"
-        "Codon Base Binary = {}", this->to_bin().to_string()
-        ));
+  throw CodonError(errc::UB, "Codon::is_complement(const Codon&)",
+      std::format("CRITICAL: Impossible State reached\n"
+                  "This ='{}'\nOther='{}'",
+                  this->to_strv(cdn_BIN), other.to_strv(cdn_BIN)));
   // std::unreachable(); Add with C++23
 }
 
@@ -618,9 +614,9 @@ constexpr char Codon::to_ascii() const {
     case 1: return static_cast<char>(inner - ENCODING_DELTA_BASE1);
     case 2: return static_cast<char>(inner - ENCODING_DELTA_BASE2);
     case 3: return static_cast<char>(inner - ENCODING_DELTA_BASE3);
-    default: throw std::runtime_error(std::format(
-                 "Failed to transform codon to encoded char << '{}'", this->to_string())
-                   );
+    default: throw CodonError(errc::CDN, "Codon::to_ascii()",
+                 std::format("Failed to transform codon to encoded char << '{}'",
+                             this->to_strv(cdn_BIN)));
   }
 }
 
@@ -634,20 +630,19 @@ constexpr std::size_t Codon::_calc_trans_idx() const {
     case 1: idx = (raw & to_uint(mask::base_1)) + 1; break;
     case 2: idx = (raw & to_uint(mask::r_half)) + 5; break;
     case 3: idx = (raw & to_uint(mask::all_bs)) + 21; break;
-    default: throw std::runtime_error(std::format(
-                   "CDN_ERROR: Invalid state during codon.to_idx().\n"
-                   "Expected codon.length() to be 0-3 but received '{}'",
-                   len));
+    default: throw CodonError(errc::UB, "Codon::_calc_trans_idx()",
+                 std::format("CRITICAL: Impossible State reached:\n"
+                             "This = '{}'", this->to_strv(cdn_BIN)));
   }
   if (idx < 85) return idx;
-  throw std::runtime_error(std::format(
-        "CDN_ERROR: Codon to idx translation for _transmute call failed.\n"
-        "Expected to generate a value between 0 and 84 but got '{}'",
-        idx));
+  throw CodonError(errc::CDN, "Codon::_calc_trans_idx()",
+          std::format("Expected to generate a value between 0 and 84 but got '{}'\n"
+                      "This = '{}'", idx, this->to_strv(cdn_BIN)));
 }
 
 constexpr base Codon::get_base(codon::shift shift) const {
-  if (this->is_empty()) throw std::out_of_range("Codon::get_base() called on empty Codon.");
+  if (this->is_empty())
+    throw CodonError(errc::CDN, "Codon::get_base(shift)", "Codon is empty.");
   if (shift == codon::shift::MAX_SHIFT) {
    return static_cast<codon::base>(
        to_uint(this->bases) & to_uint(codon::mask::base_1));
@@ -655,13 +650,11 @@ constexpr base Codon::get_base(codon::shift shift) const {
   unsigned int cdn = this->bases;
   int len = this->length();
   if (len <= static_cast<int>(shift)) {
-    throw std::out_of_range(
-        std::format(
-          "Passed shift is out of range for Codon::get_base()\n"
-          "Codon: '{}' | '{}'\n"
-          "Shift: '{}'",
-          this->to_string(), this->to_string(cdn_BIN),
-          static_cast<int>(shift)));
+    throw CodonError(errc::CDN, "Codon::get_base(shift)",
+        std::format("Passed shift is out of range.\n"
+                    "Codon: '{}' | '{}'\n"
+                    "Shift: '{}'",
+                    this->to_strv(), this->to_strv(cdn_BIN), static_cast<int>(shift)));
   }
   cdn >>= 2*(this->length() - 1 - static_cast<int>(shift));
   return static_cast<codon::base>(cdn & to_uint(codon::mask::base_1));
@@ -669,18 +662,17 @@ constexpr base Codon::get_base(codon::shift shift) const {
 
 constexpr void codon::Codon::set_base(codon::shift shift, codon::base base) {
   if (this->is_empty())
-    throw std::out_of_range("Codon::set_base() called on empty Codon. Did you mean to insert?");
+    throw CodonError(errc::CDN, "Codon::set_base(shift, base)",
+        "Used on empty codon. Did you mean to use Codon::insert_*(base)?");
   if (shift == codon::shift::MAX_SHIFT) {
     shift = static_cast<codon::shift>(this->length() - 1);
   }
   if (this->length() <= static_cast<int>(shift)) {
-    throw std::out_of_range(
-        std::format(
-          "Passed shift is out of range for Codon::set_base()\n"
-          "Codon: '{}' | '{}'\n"
-          "Shift: '{}'",
-          this->to_string(), this->to_string(cdn_BIN),
-          static_cast<int>(shift)));
+    throw CodonError(errc::CDN, "Codon::set_base(shift)",
+        std::format("Passed shift is out of range.\n"
+                    "Codon: '{}' | '{}'\n"
+                    "Shift: '{}'",
+                    this->to_strv(), this->to_strv(cdn_BIN), static_cast<int>(shift)));
   }
 
   unsigned int cdn{to_uint(this->bases)};
@@ -734,11 +726,11 @@ constexpr void codon::Codon::flip_inplace() {
 constexpr void codon::Codon::flip_base(shift shift) {
   int s = static_cast<int>(shift);
   int l = this->length();
-  if (l <= s) throw std::runtime_error(std::format(
-        "CDN_ERROR: Codon::flip_base('{}') called but size is only '{}'\n"
-        "Codon: {} | {}",
-        s, l, this->to_strv(), this->to_bin().to_string()
-        ));
+  if (l <= s) throw
+    CodonError(errc::CDN, "Codon::flip_base(shift)",
+        std::format("Passed shift of size {} called but Codon is only size is only size {}\n"
+                    "Codon: {} | {}",
+                    s, l, this->to_strv(), this->to_strv(cdn_BIN)));
   unsigned int cdn = to_uint(this->bases);
   switch (l - s) {
     case 1: cdn ^= to_uint(codon::mask::base_1); break;

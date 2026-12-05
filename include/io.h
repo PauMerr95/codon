@@ -12,7 +12,6 @@
 #include <fstream>
 #include <optional>
 #include <span>
-#include <stdexcept>
 #include <string_view>
 //#include <stdexcept>
 //#include <string>
@@ -87,15 +86,6 @@ struct BaseChunk {
   std::span<WildcardRun> wc_runs = {};
 };
 
-class CodonIOError : public std::runtime_error {
-  std::uint64_t byte_offset_;
-  std::uint64_t line_;
-
-public:
-  CodonIOError(std::string_view what, std::uint64_t byte_offset = 0, std::uint64_t line = 0);
-  std::uint64_t byte_offset() const noexcept {return byte_offset_;};
-  std::uint64_t line() const noexcept {return line_;}
-};
 
 // INFO: READERS
 /*
