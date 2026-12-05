@@ -363,6 +363,9 @@ class Codon {
   // The default value will remove the right-most base.
   base pop(shift loc = MAX_SHIFT);
 
+  // Will remove all bases and reset to meta {NRML, NRML, NRML} / VOID
+  void constexpr clear(){ bases = uint8_t{0b00'00'00'00};}
+
   // Returns a copy, with the bases inside reversed.
   codon::Codon reverse() const;
 
@@ -403,14 +406,17 @@ class Codon {
 
 // Base Reference wrapper for a single base inside a codon
 class base_ref{
-  Codon* _codon;
-  shift _shift;
+  Codon* _codon{};
+  shift _shift{ZERO};
 
   public:
+
+  constexpr bool is_meta() {return _codon->is_meta();};
 
   constexpr base_ref(Codon* codon, shift s): _codon{codon}, _shift{s} {}
 
   constexpr operator codon::base() const { return _codon->get_base(_shift);}
+  constexpr operator codon::meta_base() const { return _codon->get_meta(_shift);}
 
   constexpr base_ref& operator=(codon::base b) const {
     _codon->set_base(_shift, b);
@@ -754,4 +760,3 @@ constexpr Codon complement(Codon cdn) {
 } // namespace codon
 
 static_assert(std::movable<codon::Codon>);
-
