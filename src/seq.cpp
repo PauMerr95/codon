@@ -4,20 +4,17 @@
 #include <exception>
 #include <format>
 #include <iterator>
-#include <plog/Log.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <queue>
-#include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <vector>
 #include <limits>
 
+#include "cdn_errors.h"
 #include "codon.h"
-
-//TODO: MAKE ERRORS COHESIVE
 
 using namespace codon;
 constexpr inline std::size_t max_uLL{std::numeric_limits<std::size_t>::max()};
@@ -79,10 +76,11 @@ Seq::Seq(std::string_view input, IO_FORMAT fmt) {
     }
     return;
   }
-  throw std::invalid_argument(std::format(
-      "SEQ_ERR: Constructor(string_view, IO_FORMAT):\n"
-      "> Expected IO_FORMAT::fasta_DNA or IO_FORMAT::codon_ascii.\n"
-      "> Received: {}", enum_to_strv(fmt)));
+  throw CodonSeqError("Seq::Seq(string_view, IO_FORMAT)",
+                      std::format(
+                        "Codon constructor expected IO_FORMAT::fna_DNA"
+                        " or IO_FORMAT::cdn_ASCII, but received '{}'",
+                        enum_to_strv(fmt)));
 }
 
 Seq::Seq(const std::size_t& size) { this->seq.reserve(size); }
@@ -93,11 +91,6 @@ Seq::Seq(const Codon& codon_copy) {
 
 Seq::Seq(Codon&& codon_move) {
   this->seq.emplace_back(std::move(codon_move));
-}
-
-Seq::~Seq() {
-  PLOGD << "Sequence at memory location '" << &this->seq
-        << "' going out of scope";
 }
 
 std::string codon::Seq::to_str(IO_FORMAT fmt, std::string_view dlm) const {
@@ -117,17 +110,14 @@ std::string codon::Seq::to_str(IO_FORMAT fmt, std::string_view dlm) const {
 // Underlying operations can throw if sequence is 'gappy'
 void codon::Seq::lshift_inplace(std::size_t amount) {
   if (this->seq.empty()) {
-    throw std::runtime_error(
-        "SEQ_ERR: Invalid use of lshift:\n"
-        "> Sequence is empty");
+    throw CodonSeqError("Seq::lshift_inplace(size_t)",
+                        "Sequence is empty and cannot be shifted.");
   }
   int n = static_cast<int>(amount % 3);
   if (!n) return;
   if (this->front().is_full() || this->front().length() + n > 3) {
-    throw std::runtime_error(
-        "SEQ_ERR: Invalid use of lshift:\n"
-        "> lshift operation exceeds available space in first codon."
-        );
+    throw CodonSeqError("Seq::lshift_inplace(size_t)",
+                        "Operation exceeds available space in first element.");
   }
   base hopping_base;
   while (n-- > 0) {
@@ -146,9 +136,8 @@ void codon::Seq::lshift_inplace(std::size_t amount) {
 // Underlying operations can throw if sequence is 'gappy'
 void codon::Seq::rshift_inplace(std::size_t amount) {
   if (this->seq.empty()) {
-    throw std::runtime_error(
-        "SEQ_ERR: Invalid use of rshift:\n"
-        "> Sequence is empty");
+    throw CodonSeqError("Seq::rshift_inplace(size_t)",
+                        "Sequence is empty and cannot be shifted.");
   }
   int n = static_cast<int>(amount % 3);
   if (!n) return;
@@ -170,7 +159,8 @@ void codon::Seq::rshift_inplace(std::size_t amount) {
   }
 }
 
-// Returns a shifted copy of the sequence, which will be shifted by specified amount % 3 to the left.
+// Returns a shifted copy of the sequence,
+// which will be shifted by specified amount % 3 to the left.
 // Underlying operations can throw if sequence is 'gappy'
 codon::Seq codon::Seq::lshift(std::size_t amount) {
   codon::Seq tmp = this;
@@ -178,7 +168,8 @@ codon::Seq codon::Seq::lshift(std::size_t amount) {
   return tmp;
 }
 
-// Returns a shifted copy of the sequence, which will be shifted by specified amount % 3 to the left.
+// Returns a shifted copy of the sequence,
+// which will be shifted by specified amount % 3 to the left.
 // Underlying operations can throw if sequence is 'gappy'
 codon::Seq codon::Seq::rshift(std::size_t amount) {
   codon::Seq tmp = this;
@@ -226,26 +217,22 @@ Seq Seq::deep_reverse(Seq::const_base_iterator bIt_start,
 void Seq::reverse_inplace(Seq::iterator it_start,
                           Seq::iterator it_end) {
   if (it_start < this->begin() || it_end > this->end()) {
-    throw std::invalid_argument(
-        "SEQ_ERR: reverse/reverse_inplace:\n"
-        "> Out of bound iterators passed.");
+    throw CodonSeqError("Seq::reverse_inplace(iterator, iterator)",
+                        "Passed iterators are out of bound and exceed sequence.");
   }
   if (it_start > it_end) {
-    throw std::invalid_argument(
-        "SEQ_ERR: reverse/reverse_inplace:\n"
-        "> Iterators are passed in wrong order. it_start > it_end.");
+    throw CodonSeqError("Seq::reverse_inplace(iterator, iterator)",
+                        "Iterators are passed in wrong order: it_start > it_end.");
   }
   if (!std::prev(it_end)->is_full() && it_start != this->begin()) {
-    throw std::invalid_argument(std::format(
-        "SEQ_ERR: reverse/reverse_inplace:\n"
-        "> The final codon in the specified sequence is incomplete.\n"
-        "> It cannot be swapped with the first in the range,\n"
-        "> without creating a gap inside the frame.\n"
-        "> ===={}==//=={}\n"
-        "> ~~~~^^^~~~~~~{}\n",
-        it_start->to_strv(),
-        std::prev(it_end)->to_strv(),
-        std::string(std::prev(it_end)->length(), '^')));
+    throw CodonSeqError("Seq::reverse_inplace(iterator, iterator)",
+                        std::format("The final codon is incomplete and cannot be swapped "
+                        "with the specified start without creating a gap and violating "
+                        "Seq invariant:\n'All Codons except for first and last are full'\n\n"
+                        "======={}====//===={}\n"
+                        "~~~~~~~^^^~~~~~~~~~~{}",
+                        it_start->to_strv(), std::prev(it_end)->to_strv(),
+                        std::string(std::prev(it_end)->length(), '^')));
   }
   std::ranges::reverse(it_start, it_end);
 }
@@ -253,14 +240,12 @@ void Seq::reverse_inplace(Seq::iterator it_start,
 void Seq::deep_reverse_inplace(codon::Seq::base_iterator bIt_start,
                                codon::Seq::base_iterator bIt_end) {
   if (bIt_start < this->base_begin() || bIt_end > this->base_end()) {
-    throw std::invalid_argument(
-        "SEQ_ERR: deep_reverse/reverse_inplace:\n"
-        "> Out of bound iterators passed.");
+    throw CodonSeqError("Seq::deep_reverse_inplace(base_iterator, base_iterator)",
+                        "Passed iterators are out of bound and exceed sequence.");
   }
   if (bIt_start > bIt_end) {
-    throw std::invalid_argument(
-        "SEQ_ERR: deep_reverse/reverse_inplace:\n"
-        "> Iterators are passed in wrong order. bIt_start > bIt_end.");
+    throw CodonSeqError("Seq::deep_reverse_inplace(base_iterator, base_iterator)",
+                        "Iterators are passed in wrong order: it_start > it_end.");
   }
   std::ranges::reverse(bIt_start, bIt_end);
 }
@@ -346,19 +331,18 @@ void codon::Seq::insert_base(codon::Seq::base_iterator it, codon::base base){
       this->seq.emplace_back(codon::Codon(base));
     }
   } catch (const std::exception& err) {
-    throw std::runtime_error(std::format(
-          "Error in insert_base:\n"
-          "Iterator: {} | {}\n"
-          "Targeted Codon: {} | {}\n"
-          "base: {}\n"
-          "OriginalError Message:\n'{}'",
-          static_cast<std::ptrdiff_t>(it.get_ptr() - this->seq.data()),
-          static_cast<int>(it.get_shift()),
-          it.get_ptr()->to_strv(),
-          it.get_ptr()->to_strv(cdn_BIN),
-          codon::enum_to_strv(base, NRML),
-          err.what()
-          ));
+    throw CodonSeqError("Seq::insert_base(base_iterator, base)",
+                        std::format(
+                          "Exception caught during execution:\n"
+                          "Iterator: {{{}, {}}}\n"
+                          "Target:   {{{}, {}}}\n"
+                          "Insert:   '{}'\n"
+                          "Original Message:\n{}",
+                          static_cast<std::ptrdiff_t>(it.get_ptr() - this->seq.data()),
+                          static_cast<int>(it.get_shift()),
+                          it.get_ptr()->to_strv(), it.get_ptr()->to_strv(cdn_BIN),
+                          codon::enum_to_strv(base, NRML),
+                          err.what()));
   }
 }
 
@@ -389,17 +373,18 @@ void Seq::insert_codon(codon::Seq::base_iterator it,
       base_buffer.pop();
     }
   } catch (const std::exception& err) {
-    throw std::runtime_error(std::format(
-          "Error in insert_codon with base iterator:\n"
-          "Iterator: {} | {}\n"
-          "Targeted Codon: {} | {}\n"
-          "OriginalError Message:\n'{}'",
-          static_cast<std::ptrdiff_t>(it.get_ptr() - this->seq.data()),
-          static_cast<int>(it.get_shift()),
-          it.get_ptr()->to_strv(),
-          it.get_ptr()->to_strv(cdn_BIN),
-          err.what()
-          ));
+    throw CodonSeqError("Seq::insert_codon(base_iterator, codon)",
+                        std::format(
+                          "Exception caught during execution:\n"
+                          "Iterator: {{{}, {}}}\n"
+                          "Target:   {{{}, {}}}\n"
+                          "Insert:   '{}'\n"
+                          "Original Message:\n{}",
+                          static_cast<std::ptrdiff_t>(it.get_ptr() - this->seq.data()),
+                          static_cast<int>(it.get_shift()),
+                          it.get_ptr()->to_strv(), it.get_ptr()->to_strv(cdn_BIN),
+                          codon.to_strv(),
+                          err.what()));
   }
 }
 
@@ -422,9 +407,8 @@ void Seq::insert_codon(codon::Seq::iterator it,
 // WARNING: Does not handle wild sequences at the moment
 void Seq::insert_seq(codon::Seq::iterator it, const codon::Seq& other) {
   if (!other.size())
-    throw std::runtime_error(
-        "SEQ_ERR: Invalid input for Seq::insert_seq()\n"
-        "Expected insert size > 0 but received empty sequence.");
+    throw CodonSeqError("Seq::insert_seq(iterator, Seq)",
+                        "Invalid Input: Insert is empty.");
   this->seq.reserve(this->size() + other.size());
   //switching to vector iterators
   auto it_low = this->seq.insert(it.to_vec_const_iter(), other.seq.begin(), other.seq.end());
@@ -447,9 +431,8 @@ void Seq::insert_seq(codon::Seq::iterator it, const codon::Seq& other) {
 // WARNING: Does not handle wild sequences at the moment
 void Seq::insert_seq(codon::Seq::base_iterator bIt, const codon::Seq& other) {
   if (!other.size())
-    throw std::runtime_error(
-        "SEQ_ERR: Invalid input for Seq::insert_seq()\n"
-        "Expected insert size > 0 but received empty sequence.");
+    throw CodonSeqError("Seq::insert_seq(base_iterator, Seq)",
+                        "Invalid Input: Insert is empty.");
   this->seq.reserve(this->size() + other.size() + 2);
   // + 2 added as buffer to account for funky insert anneal combination
 
@@ -541,10 +524,11 @@ void Seq::push_back(Seq sequence) {
     return;
   }
 
-  if (!sequence.size()) throw std::runtime_error(
-      "SEQ_ERR: Invalid input in Seq::push_back(codon::Seq)\n"
-      "Expected a sequence passed of size > 0 but received empty argument."
-      );
+  if (!sequence.size())
+    throw CodonSeqError("Seq::push_back(Seq)",
+                        "Invalid Input: Sequence is empty.\n"
+                        "Operation is disallowed because it would increase risk to invalidate "
+                        "Seq invariant:\n'All Codons except for first and last are full'");
 
   this->seq.reserve(this->size() + sequence.size());
   std::ranges::for_each(sequence, [&](const Codon& cdn){
@@ -569,15 +553,19 @@ base Seq::pop_base(base_iterator b_it) {
 
 // WARNING: Does not handle wild sequences at the moment
 Codon Seq::pop_codon(base_iterator b_it, int size_cut) {
-  if (size_cut > 3 || size_cut < 1) throw std::runtime_error(std::format(
-      "SEQ_ERR: Invalid Input in Seq::pop_codon(base_iter, size_cut)\n"
-      "Expected size_cut between 1-3 but received '{}'",size_cut));
-  if (std::distance(b_it, this->base_end()) < size_cut) throw std::runtime_error(std::format(
-      "SEQ_ERR: Attempted to cutout Codon of size '{}' but provided an iterator "
-      "that is too close to the sequence end. Maximum cutout possible at location "
-      "is '{}'", size_cut, std::distance(b_it, this->base_end())));
+  if (size_cut > 3 || size_cut < 1)
+    throw CodonSeqError("Seq::pop_codon(base_iterator, int)",
+                        std::format(
+                          "Expected size_cut between 1-3 but received '{}'", size_cut));
+  if (std::distance(b_it, this->base_end()) < size_cut)
+    throw CodonSeqError("Seq::pop_codon(base_iterator, int)",
+                        std::format(
+                          "The specified size_cut of '{}' cannot be satisfied "
+                          "becauce base_iterator is too close to sequence end.\n"
+                          "Maximum cutout possible at location is '{}'.",
+                          size_cut, std::distance(b_it, this->base_end())));
 
-  Codon popped_codon{"VOID"};
+  Codon popped_codon{};
   codon::Codon& left_cdn = *b_it.get_ptr();
   codon::Codon& right_cdn = *(b_it.get_ptr() + 1);
   int rm_n_left = left_cdn.length() - static_cast<int>(b_it.get_shift());

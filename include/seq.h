@@ -76,7 +76,7 @@ class Seq {
   // Seq copy = std::move(seq);
   Seq(codon::Seq&&) noexcept = default;
 
-  ~Seq();
+  ~Seq() = default;
 
   codon::Seq operator=(const codon::Seq& codon_copy) {
     this->seq = codon_copy.seq;

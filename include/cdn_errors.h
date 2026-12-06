@@ -58,14 +58,9 @@ public:
 //Specialised CodonError of type err::SEQ with additional information
 //for offset where failure appeared.
 class CodonSeqError : public CodonError {
-  std::size_t offset_;
-
   public:
   CodonSeqError(std::string_view what,
-                std::string_view fn_name,
-                std::size_t offset):
-    offset_{offset}, CodonError(errc::SEQ, fn_name, what){}
-  std::size_t offset() const noexcept {return offset_;};
+                std::string_view fn_name): CodonError(errc::SEQ, fn_name, what){}
 };
 
 } // namespace codon
