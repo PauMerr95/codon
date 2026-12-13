@@ -5,6 +5,8 @@
 #include <iostream>
 #include <stdexcept>
 #include <format>
+#include <array>
+#include <span>
 // #include <chrono>
 // #include <exception>
 // #include <filesystem>
@@ -30,7 +32,7 @@ int main(int argc, char* argv[]) {
     std::cout
       << std::format(
         "Read {} bytes from {} ... \n", n, argv[1]);
-    std::ranges::for_each(buffer, [](std::byte b) {
+    std::ranges::for_each(buffer.first(n), [](std::byte b) {
         std::cout << static_cast<char>(b);
         });
   } catch(std::exception& err) {
