@@ -228,7 +228,7 @@ std::string inline build_str(Codon cdn, Codon meta = Codon()) {
 namespace util {
   struct empty_t {
     constexpr bool operator==(const empty_t&) const = default;
-    constexpr bool operator<=>(const empty_t&) const = default;
+    constexpr auto operator<=>(const empty_t&) const = default;
   };
   inline constexpr Codon VOID{};
 }
