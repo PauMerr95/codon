@@ -1,5 +1,3 @@
-#include "seq.h"
-
 #include <cstdlib>
 #include <exception>
 #include <format>
@@ -13,6 +11,7 @@
 #include <vector>
 #include <limits>
 
+#include "seq.h"
 #include "cdn_errors.h"
 #include "codon.h"
 
@@ -21,31 +20,101 @@ constexpr inline std::size_t max_uLL{std::numeric_limits<std::size_t>::max()};
 
 // ITERATORS
 
+// DEFAULT Iterators
+
 Seq::iterator Seq::begin() {return iterator(seq.data());}
 Seq::iterator Seq::end() {return iterator(seq.data() + seq.size());}
 Seq::const_iterator Seq::begin() const {return cbegin();}
 Seq::const_iterator Seq::end() const {return cend();}
 Seq::const_iterator Seq::cbegin() const {return const_iterator(seq.data());}
-Seq::const_iterator Seq::cend() const {
-  return const_iterator(seq.data() + seq.size());
-}
+Seq::const_iterator Seq::cend() const {return const_iterator(seq.data() + seq.size());}
 
 Seq::base_iterator Seq::base_begin() {return {seq.data(), shift::ZERO};}
 Seq::base_iterator Seq::base_end() {
-  if (seq.empty() || seq.back().is_full()) {
-    return {seq.data() + seq.size(), shift::ZERO};
+  if (!seq.empty()) {
+    if (seq.back().is_full())
+      return {seq.data() + seq.size(), shift::ZERO};
+    return {&back(), static_cast<shift>(back().length())};
   }
-  return {&seq.back(), static_cast<shift>(seq.back().length())};
+  return {};
 }
 Seq::const_base_iterator Seq::base_begin() const {return base_cbegin();}
 Seq::const_base_iterator Seq::base_end() const{ return base_cend(); };
 Seq::const_base_iterator Seq::base_cbegin() const {return {seq.data(), shift::ZERO};}
 Seq::const_base_iterator Seq::base_cend() const {
-  if (seq.empty() || seq.back().is_full()) {
-    return {seq.data() + seq.size(), shift::ZERO};
+  if (!seq.empty()) {
+    if (seq.back().is_full())
+      return {seq.data() + seq.size(), shift::ZERO};
+    return {&back(), static_cast<shift>(back().length())};
   }
-  return {&seq.back(), static_cast<shift>(seq.back().length())};
+  return {};
 }
+
+// WILD Iterators
+
+Seq::wild_iterator Seq::wild_begin() {
+  if (!seq.empty() && seq.front().is_meta())
+    return Seq::wild_iterator{(seq.data() + 1), seq.data()};
+  return Seq::wild_iterator{(seq.data())};
+}
+Seq::wild_const_iterator Seq::wild_begin() const {
+  if (!seq.empty() && seq.front().is_meta())
+    return Seq::wild_const_iterator{(seq.data() + 1), seq.data()};
+  return Seq::wild_const_iterator{(seq.data())};
+}
+Seq::wild_iterator Seq::wild_end() {
+  Codon* end{seq.data() + seq.size()};
+  return wild_iterator{end, end-1};
+}
+Seq::wild_const_iterator Seq::wild_end() const {
+  const Codon* end{seq.data() + seq.size()};
+  return wild_const_iterator{end, end-1};
+}
+Seq::wild_const_iterator Seq::wild_cbegin() const {
+  if (!seq.empty() && seq.front().is_meta())
+    return Seq::wild_const_iterator{(seq.data() + 1), seq.data()};
+  return Seq::wild_const_iterator{seq.data()};
+}
+Seq::wild_const_iterator Seq::wild_cend() const {
+  const Codon* end{seq.data() + seq.size()};
+  return wild_const_iterator{end, end-1};
+}
+
+Seq::wild_base_iterator Seq::wild_base_begin() {
+  if (seq.empty() || front().is_meta())
+    return wild_base_iterator{seq.data()+1, seq.data(), shift::ZERO};
+  return wild_base_iterator{seq.data(), nullptr, shift::ZERO};
+}
+Seq::wild_const_base_iterator Seq::wild_base_begin() const {
+  if (seq.empty() || front().is_meta())
+    return wild_const_base_iterator{seq.data()+1, seq.data(), shift::ZERO};
+  return wild_const_base_iterator{seq.data(), nullptr, shift::ZERO};
+}
+
+Seq::wild_base_iterator Seq::wild_base_end() {
+  Codon* end{seq.data() + seq.size()};
+  if(seq.empty() || back().is_full())
+    return wild_base_iterator{end, end-1, shift::ZERO};
+  return wild_base_iterator{end-1, end-2, static_cast<shift>(back().length())};
+}
+Seq::wild_const_base_iterator Seq::wild_base_end() const {
+  const Codon* end{seq.data() + seq.size()};
+  if(seq.empty() || back().is_full())
+    return wild_const_base_iterator{end, end-1, shift::ZERO};
+  return wild_const_base_iterator{end-1, end-2, static_cast<shift>(back().length())};
+}
+Seq::wild_const_base_iterator Seq::wild_base_cbegin() const {
+  if (seq.empty() || front().is_meta())
+    return wild_const_base_iterator{seq.data()+1, seq.data(), shift::ZERO};
+  return wild_const_base_iterator{seq.data(), nullptr, shift::ZERO};
+}
+Seq::wild_const_base_iterator Seq::wild_base_cend() const {
+  const Codon* end{seq.data() + seq.size()};
+  if(seq.empty() || back().is_full())
+    return wild_const_base_iterator{end, end-1, shift::ZERO};
+  return wild_const_base_iterator{end-1, end-2, static_cast<shift>(back().length())};
+}
+
 
 // CONSTRUCTOR
 
@@ -93,7 +162,7 @@ Seq::Seq(Codon&& codon_move) {
   this->seq.emplace_back(std::move(codon_move));
 }
 
-std::string codon::Seq::to_str(IO_FORMAT fmt, std::string_view dlm) const {
+std::string codon::Seq::to_string(IO_FORMAT fmt, std::string_view dlm) const {
   int len_dml = dlm.size();
   std::string out;
   std::string delimiter(dlm);
@@ -494,10 +563,10 @@ void Seq::insert_seq(codon::Seq::base_iterator bIt, const codon::Seq& other) {
 }
 
 void Seq::push_back(base base) {
-  if (!this->size() || this->back().is_full()) {
-    this->seq.emplace_back(codon::Codon(base));
+  if (!size() || back().is_full()) {
+    seq.emplace_back(codon::Codon(base));
   } else {
-    this->back().insert_right(base);
+    back().insert_right(base);
   }
 }
 
@@ -672,22 +741,18 @@ codon::Seq Seq::pop_seq(codon::Seq::base_iterator bIt_start, codon::Seq::base_it
 // WARNING: Does not handle wild sequences at the moment
 codon::Seq Seq::subseq(codon::Seq::iterator it_start,
                        codon::Seq::iterator it_end) const {
-  Seq subsequence(static_cast<std::size_t>(it_end - it_start));
-  std::ranges::for_each(it_start, it_end,
-      [&subsequence](const Codon& cdn){
-        subsequence.push_back(cdn);
-      });
+  Seq subsequence(it_end - it_start - 1);
+  auto inserter = std::back_inserter(subsequence);
+  std::ranges::copy(it_start, it_end, inserter);
   return subsequence;
 }
 
 // WARNING: Does not handle wild sequences at the moment
 codon::Seq Seq::subseq(codon::Seq::const_base_iterator bIt_start,
                        codon::Seq::const_base_iterator bIt_end) const {
-  Seq subsequence(static_cast<std::size_t>(bIt_end.get_ptr() - bIt_start.get_ptr()));
-  std::ranges::for_each(bIt_start, bIt_end,
-    [&subsequence](codon::base base) {
-      subsequence.push_back(base);
-    });
+  Seq subsequence((bIt_end - bIt_start)/ 3);
+  auto inserter = std::back_inserter(subsequence);
+  std::ranges::copy(bIt_start, bIt_end, inserter);
   return subsequence;
 }
 

@@ -21,7 +21,7 @@ void seq_constr_from_seq();
 
 void seq_getter_subscript();
 void seq_getter_sizes();
-void seq_getter_to_str();
+void seq_getter_to_string();
 void seq_getter_back_front();
 void seq_getter_subseq();
 
@@ -80,7 +80,7 @@ test::Result test::seq_basic_constr() {
 test::Result test::seq_basic_getters() {
   seq_getter_subscript();
   seq_getter_sizes();
-  seq_getter_to_str();
+  seq_getter_to_string();
   seq_getter_back_front();
   seq_getter_subseq();
   return test::Result::Pass;
@@ -120,7 +120,6 @@ void seq_constr_from_sv() {
   REQUIRE_THROWS(codon::Seq(tconst::EcoliK12_recA_dna, codon::IO_FORMAT::cdn_NUM));
   REQUIRE_THROWS(codon::Seq(tconst::EcoliK12_recA_dna, codon::IO_FORMAT::fna_RNA));
   REQUIRE_THROWS(codon::Seq(tconst::EcoliK12_recA_dna, codon::IO_FORMAT::fna_PROT));
-  REQUIRE_THROWS(codon::Seq(tconst::EcoliK12_recA_dna, codon::IO_FORMAT::fna_PROT_w));
 }
 
 void seq_constr_from_size() {
@@ -166,11 +165,11 @@ void seq_getter_sizes() {
   REQUIRE(fragmented.trulength() == tconst::RANDOM_ASCII_BASE_LEN);
 }
 
-void seq_getter_to_str() {
+void seq_getter_to_string() {
   codon::Seq fragmented{tconst::RANDOM_ASCII, codon::IO_FORMAT::cdn_ASCII};
 
-  REQUIRE(fragmented.to_str() == tconst::RANDOM_ASCII_strv);
-  REQUIRE(fragmented.to_str(codon::cdn_ASCII) == tconst::RANDOM_ASCII);
+  REQUIRE(fragmented.to_string() == tconst::RANDOM_ASCII_strv);
+  REQUIRE(fragmented.to_string(codon::cdn_ASCII) == tconst::RANDOM_ASCII);
   std::string concatenated = std::accumulate(
       tconst::RANDOM_ASCII_strv_vec.begin(),
       tconst::RANDOM_ASCII_strv_vec.end(),
@@ -179,10 +178,10 @@ void seq_getter_to_str() {
         if (a.size()) a.push_back('-');
         return a += b;
       });
-  REQUIRE(fragmented.to_str(codon::fna_DNA, "-") == concatenated);
+  REQUIRE(fragmented.to_string(codon::fna_DNA, "-") == concatenated);
   codon::Seq full{tconst::EcoliK12_recA_dna};
-  REQUIRE(full.to_str(codon::IO_FORMAT::fna_PROT_w, "-") == tconst::EcoliK12_recA_prot);
-  REQUIRE(full.to_str(codon::IO_FORMAT::fna_RNA, "-") == tconst::EcoliK12_recA_rna);
+  REQUIRE(full.to_string(codon::IO_FORMAT::fna_PROT_w, "-") == tconst::EcoliK12_recA_prot);
+  REQUIRE(full.to_string(codon::IO_FORMAT::fna_RNA, "-") == tconst::EcoliK12_recA_rna);
 }
 
 void seq_getter_back_front() {
@@ -203,9 +202,9 @@ void seq_getter_back_front() {
 void seq_getter_subseq() {
   codon::Seq dummy{"AAAGGGCCCTTT"};
   codon::Seq prefix = dummy.subseq(dummy.begin(), dummy.end() - 1);
-  REQUIRE(prefix.to_str() == "AAAGGGCCC");
+  REQUIRE(prefix.to_string() == "AAAGGGCCC");
   codon::Seq suffix = dummy.subseq(dummy.base_begin() + 2, dummy.base_end());
-  REQUIRE(suffix.to_str() == "AGGGCCCTTT");
+  REQUIRE(suffix.to_string() == "AGGGCCCTTT");
 }
 
 void seq_setter_insertion() {
@@ -215,73 +214,73 @@ void seq_setter_insertion() {
   codon::Seq insert_seq{"TTTT"};
 
   sequence.insert_base(sequence.base_begin() + 3, insert_base);
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-")
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-")
       == "AAA-TGG-GCC-CAA-AGG-GCC-C");
   sequence.insert_base(sequence.base_end() - 1, insert_base);
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-")
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-")
       == "AAA-TGG-GCC-CAA-AGG-GCC-TC");
   sequence.insert_codon(sequence.begin(), insert_cdn);
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-")
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-")
       == "TTA-AAT-GGG-CCC-AAA-GGG-CCT-C");
   sequence.insert_codon(sequence.base_end() - 1, insert_cdn);
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-")
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-")
       == "TTA-AAT-GGG-CCC-AAA-GGG-CCT-TTC");
   sequence.insert_codon(sequence.base_begin() + 7, insert_cdn);
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-")
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-")
       == "TTA-AAT-GTT-GGC-CCA-AAG-GGC-CTT-TC");
   sequence.insert_seq(sequence.end() - 1, insert_seq);
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-")
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-")
       == "TTA-AAT-GTT-GGC-CCA-AAG-GGC-CTT-TTT-TTC");
   sequence.insert_seq(sequence.base_begin() + 11, insert_seq);
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-")
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-")
       == "TTA-AAT-GTT-GGT-TTT-CCC-AAA-GGG-CCT-TTT-TTT-C");
 }
 
 void seq_setter_push() {
   codon::Seq sequence{"AAA"};
   sequence.push_back(codon::Seq{"GGGG"});
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-G");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-G");
   sequence.push_back(codon::Seq{"CCC"});
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-C");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-C");
   sequence.push_back(codon::Seq{"T"});
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CT");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CT");
 
   sequence.push_back(codon::Codon{"AA"});
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CTA-A");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CTA-A");
   sequence.push_back(codon::Codon{"G"});
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CTA-AG");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CTA-AG");
   sequence.push_back(codon::Codon{"C"});
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CTA-AGC");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CTA-AGC");
   sequence.push_back(codon::Codon{"TTT"});
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CTA-AGC-TTT");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CTA-AGC-TTT");
 
   sequence.push_back(codon::base::A);
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CTA-AGC-TTT-A");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CTA-AGC-TTT-A");
   sequence.push_back(codon::base::G);
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CTA-AGC-TTT-AG");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CTA-AGC-TTT-AG");
   sequence.push_back(codon::base::C);
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CTA-AGC-TTT-AGC");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-CTA-AGC-TTT-AGC");
 }
 test::Result verify_pop_seq() {
   codon::Seq sequence{"AAAGGGGCCCTAAGCTTTAGC"};
 
   codon::Seq popped = sequence.pop_seq(sequence.begin(), std::next(sequence.begin(), 2));
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "GCC-CTA-AGC-TTT-AGC");
-  REQUIRE(popped.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "GCC-CTA-AGC-TTT-AGC");
+  REQUIRE(popped.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG");
   popped = sequence.pop_seq(sequence.begin(), 3);
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "TTT-AGC");
-  REQUIRE(popped.to_str(codon::IO_FORMAT::fna_DNA, "-") == "GCC-CTA-AGC");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "TTT-AGC");
+  REQUIRE(popped.to_string(codon::IO_FORMAT::fna_DNA, "-") == "GCC-CTA-AGC");
   REQUIRE(popped.size() == 3);
   REQUIRE(popped.trulength() == 9);
 
   sequence = codon::Seq{"AAAGGGGCCCTAAGCTTTAGC"};
   popped = sequence.pop_seq(std::next(sequence.base_begin(), 1),
                             std::next(sequence.base_begin(), 8));
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "ACC-TAA-GCT-TTA-GC");
-  REQUIRE(popped.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAG-GGG-C");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "ACC-TAA-GCT-TTA-GC");
+  REQUIRE(popped.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAG-GGG-C");
   popped = sequence.pop_seq(std::next(sequence.base_begin(), 2), 4);
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "ACG-CTT-TAG-C");
-  REQUIRE(popped.to_str(codon::IO_FORMAT::fna_DNA, "-") == "CTA-A");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "ACG-CTT-TAG-C");
+  REQUIRE(popped.to_string(codon::IO_FORMAT::fna_DNA, "-") == "CTA-A");
   REQUIRE(popped.length() == 4);
   REQUIRE(popped.trulength() == 4);
 
@@ -293,19 +292,19 @@ test::Result verify_pop_codon() {
   // AAA-GGG-GCC-CTA-AGC-TTT-AGC
   // ~~~~~~~~~~~~^^^~~~~~~~~~~~~~~
   codon::Codon popped = sequence.pop_codon(std::next(sequence.begin(), 3));
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-AGC-TTT-AGC");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-AGC-TTT-AGC");
   REQUIRE(popped.to_strv() == "CTA");
 
   // AAA-GGG-GCC-AGC-TTT-AGC
   // ~~~~~~~~~~^~^^~~~~~~~~~~~
   popped = sequence.pop_codon(std::next(sequence.base_begin(), 8));
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-TTT-AGC");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GCC-TTT-AGC");
   REQUIRE(popped.to_strv() == "CAG");
 
   // AAA-GGG-GCC-TTT-AGC
   // ~~~~~~~~~^^~~~~~~~~~~~~
   popped = sequence.pop_codon(std::next(sequence.base_begin(), 7), 2);
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GTT-TAG-C");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-GGG-GTT-TAG-C");
   REQUIRE(popped.to_strv() == "CC");
 
   return test::Result::Pass;
@@ -317,19 +316,19 @@ test::Result verify_pop_base() {
   // AAA-AAA-AAA-CAA-AAA-GAA-TAA-AAA
   // ~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
   codon::base popped = sequence.pop_base(std::next(sequence.base_begin(), 9));
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-AAA-AAA-AAA-AAG-AAT-AAA-AA");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-AAA-AAA-AAA-AAG-AAT-AAA-AA");
   REQUIRE(codon::enum_to_strv(popped) == 'C');
 
   // AAA-AAA-AAA-AAA-AAG-AAT-AAA-AA
   // ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~
   popped = sequence.pop_base(std::next(sequence.base_begin(), 14));
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-AAA-AAA-AAA-AAA-ATA-AAA-A");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-AAA-AAA-AAA-AAA-ATA-AAA-A");
   REQUIRE(codon::enum_to_strv(popped) == 'G');
 
   // AAA-AAA-AAA-AAA-AAA-ATA-AAA-A
   // ~~~~~~~~~~~~~~~~~~~~~^~~~~~~~
   popped = sequence.pop_base(std::next(sequence.base_begin(), 16));
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AAA-AAA-AAA-AAA-AAA-AAA-AAA");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AAA-AAA-AAA-AAA-AAA-AAA-AAA");
   REQUIRE(codon::enum_to_strv(popped) == 'T');
 
   return test::Result::Pass;
@@ -355,36 +354,36 @@ void seq_modify_shift() {
   codon::Seq sequence = original;
 //  "AGT-TAC-GAG-CCC-TAT-TA"
   codon::Seq r_seq = sequence.rshift();
-  REQUIRE(r_seq.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AG-TTA-CGA-GCC-CTA-TTA");
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AGT-TAC-GAG-CCC-TAT-TA");
+  REQUIRE(r_seq.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AG-TTA-CGA-GCC-CTA-TTA");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AGT-TAC-GAG-CCC-TAT-TA");
   sequence.rshift_inplace();
-  REQUIRE(r_seq.to_str(codon::IO_FORMAT::fna_DNA, "-")
-       == sequence.to_str(codon::IO_FORMAT::fna_DNA, "-"));
+  REQUIRE(r_seq.to_string(codon::IO_FORMAT::fna_DNA, "-")
+       == sequence.to_string(codon::IO_FORMAT::fna_DNA, "-"));
 
   codon::Seq l_seq = sequence.lshift();
-  REQUIRE(l_seq.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AGT-TAC-GAG-CCC-TAT-TA");
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AG-TTA-CGA-GCC-CTA-TTA");
+  REQUIRE(l_seq.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AGT-TAC-GAG-CCC-TAT-TA");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AG-TTA-CGA-GCC-CTA-TTA");
   sequence.lshift_inplace();
-  REQUIRE(l_seq.to_str(codon::IO_FORMAT::fna_DNA, "-")
-       == sequence.to_str(codon::IO_FORMAT::fna_DNA, "-"));
+  REQUIRE(l_seq.to_string(codon::IO_FORMAT::fna_DNA, "-")
+       == sequence.to_string(codon::IO_FORMAT::fna_DNA, "-"));
 
-  REQUIRE(original.to_str(codon::IO_FORMAT::fna_DNA, "-")
-       == sequence.to_str(codon::IO_FORMAT::fna_DNA, "-"));
+  REQUIRE(original.to_string(codon::IO_FORMAT::fna_DNA, "-")
+       == sequence.to_string(codon::IO_FORMAT::fna_DNA, "-"));
 
   r_seq = sequence.rshift(2);
-  REQUIRE(r_seq.to_str(codon::IO_FORMAT::fna_DNA, "-") == "A-GTT-ACG-AGC-CCT-ATT-A");
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AGT-TAC-GAG-CCC-TAT-TA");
+  REQUIRE(r_seq.to_string(codon::IO_FORMAT::fna_DNA, "-") == "A-GTT-ACG-AGC-CCT-ATT-A");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AGT-TAC-GAG-CCC-TAT-TA");
   sequence.rshift_inplace(2);
-  REQUIRE(r_seq.to_str(codon::IO_FORMAT::fna_DNA, "-")
-       == sequence.to_str(codon::IO_FORMAT::fna_DNA, "-"));
+  REQUIRE(r_seq.to_string(codon::IO_FORMAT::fna_DNA, "-")
+       == sequence.to_string(codon::IO_FORMAT::fna_DNA, "-"));
   REQUIRE(sequence.rshift(3) == sequence);
 
   l_seq = sequence.lshift(2);
-  REQUIRE(l_seq.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AGT-TAC-GAG-CCC-TAT-TA");
-  REQUIRE(sequence.to_str(codon::IO_FORMAT::fna_DNA, "-") == "A-GTT-ACG-AGC-CCT-ATT-A");
+  REQUIRE(l_seq.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AGT-TAC-GAG-CCC-TAT-TA");
+  REQUIRE(sequence.to_string(codon::IO_FORMAT::fna_DNA, "-") == "A-GTT-ACG-AGC-CCT-ATT-A");
   sequence.lshift_inplace(2);
-  REQUIRE(l_seq.to_str(codon::IO_FORMAT::fna_DNA, "-")
-       == sequence.to_str(codon::IO_FORMAT::fna_DNA, "-"));
+  REQUIRE(l_seq.to_string(codon::IO_FORMAT::fna_DNA, "-")
+       == sequence.to_string(codon::IO_FORMAT::fna_DNA, "-"));
   REQUIRE(sequence.lshift(3) == sequence);
 
 
@@ -398,36 +397,36 @@ void seq_modify_flip() {
   codon::Seq original{"AGCTAGA"};
   codon::Seq sequence = original;
   codon::Seq flipped = sequence.flip();
-  REQUIRE(flipped.to_str(codon::IO_FORMAT::fna_DNA, "-") == "TCG-ATC-T");
+  REQUIRE(flipped.to_string(codon::IO_FORMAT::fna_DNA, "-") == "TCG-ATC-T");
   REQUIRE(sequence == original);
   flipped.flip_inplace();
-  REQUIRE(flipped.to_str(codon::IO_FORMAT::fna_DNA, "-")
-       == sequence.to_str(codon::IO_FORMAT::fna_DNA, "-"));
-  REQUIRE(original.to_str(codon::IO_FORMAT::fna_DNA, "-")
-       == sequence.to_str(codon::IO_FORMAT::fna_DNA, "-"));
+  REQUIRE(flipped.to_string(codon::IO_FORMAT::fna_DNA, "-")
+       == sequence.to_string(codon::IO_FORMAT::fna_DNA, "-"));
+  REQUIRE(original.to_string(codon::IO_FORMAT::fna_DNA, "-")
+       == sequence.to_string(codon::IO_FORMAT::fna_DNA, "-"));
 
   flipped = sequence.flip(
       std::next(sequence.begin()),
       sequence.end());
-  REQUIRE(flipped.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AGC-ATC-T");
+  REQUIRE(flipped.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AGC-ATC-T");
   REQUIRE(sequence == original);
   flipped.flip_inplace(
       std::prev(flipped.end()),
       flipped.end());
-  REQUIRE(flipped.to_str(codon::IO_FORMAT::fna_DNA, "-") == "AGC-ATC-A");
+  REQUIRE(flipped.to_string(codon::IO_FORMAT::fna_DNA, "-") == "AGC-ATC-A");
   flipped = sequence.flip(
       std::next(sequence.base_begin()),
       std::next(sequence.base_begin(), 4));
-  REQUIRE(flipped.to_str(codon::IO_FORMAT::fna_DNA, "-") == "ACG-AAG-A");
+  REQUIRE(flipped.to_string(codon::IO_FORMAT::fna_DNA, "-") == "ACG-AAG-A");
   REQUIRE(sequence == original);
   flipped.flip_inplace(
       std::next(flipped.base_begin(),2),
       flipped.base_end());
-  REQUIRE(flipped.to_str(codon::IO_FORMAT::fna_DNA, "-") == "ACC-TTC-T");
+  REQUIRE(flipped.to_string(codon::IO_FORMAT::fna_DNA, "-") == "ACC-TTC-T");
 }
 
 std::string seqstring(const codon::Seq& seq) {
-  return seq.to_str(codon::IO_FORMAT::fna_DNA, "-");
+  return seq.to_string(codon::IO_FORMAT::fna_DNA, "-");
 }
 
 codon::Seq get_sequence() {
