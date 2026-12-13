@@ -388,8 +388,7 @@ void codon::Seq::insert_base(codon::Seq::base_iterator it, codon::base base){
       insert_loc.insert_right(base);
       return;
     }
-    std::ranges::for_each(std::vector<codon::Codon>::iterator(it.get_ptr()),
-                          this->seq.end() - 1,
+    std::ranges::for_each(iterator{it.get_ptr()}, end() - 1,
                           [&base](codon::Codon& cdn) {
                             base = cdn.squeeze_left(base);
                           });
@@ -480,7 +479,7 @@ void Seq::insert_seq(codon::Seq::iterator it, const codon::Seq& other) {
                         "Invalid Input: Insert is empty.");
   this->seq.reserve(this->size() + other.size());
   //switching to vector iterators
-  auto it_low = this->seq.insert(it.to_vec_const_iter(), other.seq.begin(), other.seq.end());
+  auto it_low = this->seq.insert(vec_iter(it), other.seq.begin(), other.seq.end());
   auto it_high = it_low + other.size();
   it_low = it_high - 1;
 
@@ -512,7 +511,7 @@ void Seq::insert_seq(codon::Seq::base_iterator bIt, const codon::Seq& other) {
   while (n_removal--) anneal_buffer.push(insert_locus.pop());
   //switching to vector iterators
   codon::Seq::iterator cdn_it{bIt.get_ptr()};
-  auto it_high = this->seq.insert(cdn_it.to_vec_const_iter() + 1,
+  auto it_high = this->seq.insert(vec_const_iter(cdn_it) + 1,
                                            other.seq.begin(),
                                            other.seq.end());
   //it_low and it_high is a sliding window
@@ -643,7 +642,7 @@ Codon Seq::pop_codon(base_iterator b_it, int size_cut) {
   while(rm_n_left-- > 0) popped_codon.insert_right(left_cdn.pop());
   while(rm_n_right-- > 0) popped_codon.insert_right(right_cdn.pop(codon::shift::ZERO));
 
-  auto cdn_it_left  = std::vector<codon::Codon>::iterator(b_it.get_ptr());
+  auto cdn_it_left  = vec_iter(b_it.get_ptr());
   auto cdn_it_right = std::next(cdn_it_left);
 
   while (cdn_it_right != this->seq.end()) {
@@ -674,7 +673,7 @@ Codon Seq::pop_codon(base_iterator b_it, int size_cut) {
 // WARNING: Does not handle wild sequences at the moment
 codon::Codon Seq::pop_codon(codon::Seq::iterator it) {
   Codon popped_codon{*it};
-  this->seq.erase(it.to_vec_iter());
+  this->seq.erase(vec_iter(it));
   return popped_codon;
 }
 
@@ -691,7 +690,7 @@ codon::Seq Seq::pop_seq(codon::Seq::base_iterator bIt_start, std::ptrdiff_t size
 codon::Seq Seq::pop_seq(codon::Seq::iterator it_start, codon::Seq::iterator it_end) {
   //TODO: Improve performance by making this one pass:
   Seq popped_seq = this->subseq(it_start, it_end);
-  this->seq.erase(it_start.to_vec_const_iter(), it_end.to_vec_const_iter());
+  this->seq.erase(vec_iter(it_start), vec_iter(it_end));
   return popped_seq;
 }
 
@@ -709,8 +708,8 @@ codon::Seq Seq::pop_seq(codon::Seq::base_iterator bIt_start, codon::Seq::base_it
   while (delete_at_begin--) {cdn_start.pop(shift::MAX_SHIFT);}
   while (delete_at_end--) {cdn_end.pop(shift::ZERO);}
 
-  auto cdn_it_right = this->seq.erase(std::next(bIt_start.to_vec_const_iter()),
-                                        bIt_end.to_vec_const_iter());
+  auto cdn_it_right = this->seq.erase(std::next(vec_iter(bIt_start)),
+                                        vec_iter(bIt_end));
   auto cdn_it_left = std::prev(cdn_it_right);
 
   while (cdn_it_right != this->seq.end()) {

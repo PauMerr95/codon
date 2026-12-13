@@ -324,10 +324,13 @@ class Seq {
   // WARNING: Does not handle wild sequences at the moment
   void flip_inplace(codon::Seq::base_iterator bIt_start, codon::Seq::base_iterator bIt_end);
 
+
   // Iterator class for iterating over Codons in a Seq
   template <bool Const, bool Wild>
   class basic_iterator{
     template<bool, bool> friend class basic_iterator;
+    friend class Seq;
+
     using codon_t = std::conditional_t<Const, const Codon, Codon>;
     using meta_t  = std::conditional_t<Wild, codon_t*, util::empty_t>;
 
@@ -439,13 +442,8 @@ class Seq {
     auto operator<=>(const basic_iterator& other) const { return (_ptr <=> other._ptr);};
     bool operator==(const basic_iterator& other) const { return (_ptr == other._ptr);};
 
-    std::vector<codon::Codon>::iterator to_vec_iter() const {
-      return std::vector<codon::Codon>::iterator(_ptr);
-    }
-    std::vector<codon::Codon>::const_iterator to_vec_const_iter() const {
-      return std::vector<codon::Codon>::const_iterator(_ptr);
-    }
   };
+
 
 
   // Iterator class for iterating over Bases in a Seq
@@ -454,6 +452,7 @@ class Seq {
   template<bool Const, bool Wild>
   class basic_base_iterator{
     template<bool, bool> friend class basic_base_iterator;
+    friend class Seq;
 
     basic_iterator<Const, Wild> _iter{};
     codon::shift _shift{codon::shift::ZERO};
@@ -599,27 +598,31 @@ class Seq {
 
     // Returns the shift of the base_iterator in the current codon
     codon::shift get_shift() const { return _shift;}
-
-    // Returns an iterator for the underlying vector storage (unsafe)
-    std::vector<codon::Codon>::iterator to_vec_iter() const requires (!Wild) {
-      return std::vector<codon::Codon>::iterator(_iter);
-    }
-
-    // Returns an iterator for the underlying vector storage at the codon (unsafe)
-    std::vector<codon::Codon>::iterator to_vec_iter() const requires Wild {
-      return std::vector<codon::Codon>::iterator(&(*_iter[0]));
-    }
-
-    // Returns an const iterator for the underlying vector storage
-    std::vector<codon::Codon>::const_iterator to_vec_const_iter() const requires (!Wild){
-      return std::vector<codon::Codon>::const_iterator(&*_iter);
-    }
-
-    // Returns an const iterator for the underlying vector storage
-    std::vector<codon::Codon>::const_iterator to_vec_const_iter() const requires Wild {
-      return std::vector<codon::Codon>::const_iterator(&(*_iter[0]));
-    }
   }; // class Seq::basic_base_iterator
+
+  std::vector<Codon>::iterator vec_iter(const Codon* ptr) {
+    return seq.begin() + (ptr - seq.data());
+  }
+  template<bool Const, bool Wild>
+  std::vector<Codon>::iterator vec_iter(const basic_iterator<Const, Wild>& iter) {
+    return seq.begin() + (iter._ptr - seq.data());
+  }
+  template<bool Const, bool Wild>
+  std::vector<Codon>::iterator vec_iter(const basic_base_iterator<Const, Wild>& base_iter) {
+    return vec_iter(base_iter._iter);
+  }
+
+  std::vector<Codon>::const_iterator vec_const_iter(const Codon* ptr) const {
+    return seq.cbegin() + (ptr - seq.data());
+  }
+  template<bool Const, bool Wild>
+  std::vector<Codon>::const_iterator vec_const_iter(const basic_iterator<Const, Wild>& iter) const {
+    return seq.cbegin() + (iter._ptr - seq.data());
+  }
+  template<bool Const, bool Wild>
+  std::vector<Codon>::const_iterator vec_const_iter(const basic_base_iterator<Const, Wild>& base_iter) const {
+    return vec_const_iter(base_iter._iter);
+  }
 }; // class Seq
 
 }  // namespace codon
