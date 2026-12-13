@@ -452,6 +452,33 @@ class base_ref{
   friend auto operator<=>(const base_ref& a, base b) {return codon::base(a) <=> b;}
 };
 
+
+struct codon_pair {
+  Codon first, second;
+};
+
+//Creates a codon pair from a string view like "AGN" where
+//first is the meta Codon and second the encoding Codon
+constexpr codon_pair make_wild_pair(std::string_view str) {
+  return {Codon(str, treat_as::META), Codon(str)};
+}
+
+template <bool Const>
+struct codon_pair_ref {
+  using codon_t = std::conditional_t<Const, const Codon, Codon>;
+  codon_t& first;
+  codon_t& second;
+  operator codon_pair() const {return {first, second};}
+};
+
+template <bool Const>
+struct codon_pair_ptr {
+  using codon_t = std::conditional_t<Const, const Codon, Codon>;
+  codon_t* first;
+  codon_t* second;
+  operator codon_pair() const {return {*first, *second};}
+};
+
 // === CONSTEXPR DEFINITIONS ===
 
 constexpr codon::Codon::Codon(std::string_view bases_str, treat_as specifier) {
