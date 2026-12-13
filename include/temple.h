@@ -202,6 +202,14 @@ std::string inline build_str(Codon cdn, Codon meta = Codon()) {
     }
     return tmp;
   } // end of "if constexpr (fmt == fna_DNA || fmt == fna_RNA)"
+} // build_str template end
+
+namespace util {
+  struct empty_t {
+    constexpr bool operator==(const empty_t&) const = default;
+    constexpr bool operator<=>(const empty_t&) const = default;
+  };
+  inline constexpr Codon VOID{};
 }
 
 
