@@ -38,8 +38,8 @@ endif()
 add_library(codon_lib
             src/codon.cpp
             src/seq.cpp
-            src/io.cpp
-            src/readwrite.cpp)
+            src/io.cpp)
+            #src/readwrite.cpp)
 
 target_include_directories(codon_lib
 	PUBLIC
