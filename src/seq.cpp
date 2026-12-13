@@ -1,32 +1,125 @@
-#include "seq.h"
-
-#include <plog/Log.h>
+#include <cstdlib>
+#include <exception>
+#include <format>
+#include <iterator>
 
 #include <algorithm>
 #include <cstddef>
-#include <iostream>
-#include <sstream>
-#include <stack>
-#include <stdexcept>
-#include <string>
+#include <queue>
 #include <string_view>
 #include <utility>
 #include <vector>
 #include <limits>
 
+#include "seq.h"
+#include "cdn_errors.h"
 #include "codon.h"
-#include "transmute.h"
 
-// INFO: CONSTEXPR AND MACROS
-
+using namespace codon;
 constexpr inline std::size_t max_uLL{std::numeric_limits<std::size_t>::max()};
 
-// INFO: SEQ LOGIC
+// ITERATORS
 
-codon::Seq::Seq(std::string_view input, std::string_view format) {
-  // TODO: Does not account for VOIDs
+// DEFAULT Iterators
 
-  if (format == "AGCT") {
+Seq::iterator Seq::begin() {return iterator(seq.data());}
+Seq::iterator Seq::end() {return iterator(seq.data() + seq.size());}
+Seq::const_iterator Seq::begin() const {return cbegin();}
+Seq::const_iterator Seq::end() const {return cend();}
+Seq::const_iterator Seq::cbegin() const {return const_iterator(seq.data());}
+Seq::const_iterator Seq::cend() const {return const_iterator(seq.data() + seq.size());}
+
+Seq::base_iterator Seq::base_begin() {return {seq.data(), shift::ZERO};}
+Seq::base_iterator Seq::base_end() {
+  if (!seq.empty()) {
+    if (seq.back().is_full())
+      return {seq.data() + seq.size(), shift::ZERO};
+    return {&back(), static_cast<shift>(back().length())};
+  }
+  return {};
+}
+Seq::const_base_iterator Seq::base_begin() const {return base_cbegin();}
+Seq::const_base_iterator Seq::base_end() const{ return base_cend(); };
+Seq::const_base_iterator Seq::base_cbegin() const {return {seq.data(), shift::ZERO};}
+Seq::const_base_iterator Seq::base_cend() const {
+  if (!seq.empty()) {
+    if (seq.back().is_full())
+      return {seq.data() + seq.size(), shift::ZERO};
+    return {&back(), static_cast<shift>(back().length())};
+  }
+  return {};
+}
+
+// WILD Iterators
+
+Seq::wild_iterator Seq::wild_begin() {
+  if (!seq.empty() && seq.front().is_meta())
+    return Seq::wild_iterator{(seq.data() + 1), seq.data()};
+  return Seq::wild_iterator{(seq.data())};
+}
+Seq::wild_const_iterator Seq::wild_begin() const {
+  if (!seq.empty() && seq.front().is_meta())
+    return Seq::wild_const_iterator{(seq.data() + 1), seq.data()};
+  return Seq::wild_const_iterator{(seq.data())};
+}
+Seq::wild_iterator Seq::wild_end() {
+  Codon* end{seq.data() + seq.size()};
+  return wild_iterator{end, end-1};
+}
+Seq::wild_const_iterator Seq::wild_end() const {
+  const Codon* end{seq.data() + seq.size()};
+  return wild_const_iterator{end, end-1};
+}
+Seq::wild_const_iterator Seq::wild_cbegin() const {
+  if (!seq.empty() && seq.front().is_meta())
+    return Seq::wild_const_iterator{(seq.data() + 1), seq.data()};
+  return Seq::wild_const_iterator{seq.data()};
+}
+Seq::wild_const_iterator Seq::wild_cend() const {
+  const Codon* end{seq.data() + seq.size()};
+  return wild_const_iterator{end, end-1};
+}
+
+Seq::wild_base_iterator Seq::wild_base_begin() {
+  if (seq.empty() || front().is_meta())
+    return wild_base_iterator{seq.data()+1, seq.data(), shift::ZERO};
+  return wild_base_iterator{seq.data(), nullptr, shift::ZERO};
+}
+Seq::wild_const_base_iterator Seq::wild_base_begin() const {
+  if (seq.empty() || front().is_meta())
+    return wild_const_base_iterator{seq.data()+1, seq.data(), shift::ZERO};
+  return wild_const_base_iterator{seq.data(), nullptr, shift::ZERO};
+}
+
+Seq::wild_base_iterator Seq::wild_base_end() {
+  Codon* end{seq.data() + seq.size()};
+  if(seq.empty() || back().is_full())
+    return wild_base_iterator{end, end-1, shift::ZERO};
+  return wild_base_iterator{end-1, end-2, static_cast<shift>(back().length())};
+}
+Seq::wild_const_base_iterator Seq::wild_base_end() const {
+  const Codon* end{seq.data() + seq.size()};
+  if(seq.empty() || back().is_full())
+    return wild_const_base_iterator{end, end-1, shift::ZERO};
+  return wild_const_base_iterator{end-1, end-2, static_cast<shift>(back().length())};
+}
+Seq::wild_const_base_iterator Seq::wild_base_cbegin() const {
+  if (seq.empty() || front().is_meta())
+    return wild_const_base_iterator{seq.data()+1, seq.data(), shift::ZERO};
+  return wild_const_base_iterator{seq.data(), nullptr, shift::ZERO};
+}
+Seq::wild_const_base_iterator Seq::wild_base_cend() const {
+  const Codon* end{seq.data() + seq.size()};
+  if(seq.empty() || back().is_full())
+    return wild_const_base_iterator{end, end-1, shift::ZERO};
+  return wild_const_base_iterator{end-1, end-2, static_cast<shift>(back().length())};
+}
+
+
+// CONSTRUCTOR
+
+Seq::Seq(std::string_view input, IO_FORMAT fmt) {
+  if (fmt == fna_DNA) {
     int remainder_size = input.length() % 3;
     bool all_codons_full{remainder_size == 0};
 
@@ -36,1289 +129,629 @@ codon::Seq::Seq(std::string_view input, std::string_view format) {
 
     for (int i = 0; i < input.length() / 3; i++) {
       std::string_view substring{input.substr(i * 3, 3)};
-      this->seq.emplace_back(codon::Codon(substring));
+      this->seq.emplace_back(Codon(substring));
     }
 
     if (!all_codons_full) {
       this->seq.emplace_back(
-          codon::Codon(input.substr(input.length() - remainder_size)));
+          Codon(input.substr(input.length() - remainder_size)));
     }
     return;
   }
-  if (format == "encoded") {
+  if (fmt == cdn_ASCII) {
     this->seq.reserve(input.size());
-
     for (const char& enc_char : input) {
-      this->seq.emplace_back(codon::Codon(enc_char));
+      this->seq.emplace_back(Codon(enc_char));
     }
     return;
   }
-  std::string message(
-      "Expected 'AGCT' or 'encoded' as param 'format' for constructor. "
-      "Received: ");
-  message.append(format);
-  throw std::invalid_argument(message);
+  throw CodonSeqError("Seq::Seq(string_view, IO_FORMAT)",
+                      std::format(
+                        "Codon constructor expected IO_FORMAT::fna_DNA"
+                        " or IO_FORMAT::cdn_ASCII, but received '{}'",
+                        enum_to_strv(fmt)));
 }
 
-codon::Seq::Seq(const std::size_t& size) { this->seq.reserve(size); }
+Seq::Seq(const std::size_t& size) { this->seq.reserve(size); }
 
-codon::Seq::Seq(const codon::Codon& codon_copy) {
+Seq::Seq(const Codon& codon_copy) {
   this->seq.push_back(codon_copy);
 }
 
-codon::Seq::Seq(codon::Codon&& codon_move) {
+Seq::Seq(Codon&& codon_move) {
   this->seq.emplace_back(std::move(codon_move));
 }
 
-codon::Seq::Seq(const codon::Seq* const other) { this->seq = other->seq; }
-
-codon::Seq::~Seq() {
-  PLOGD << "Sequence at memory location '" << &this->seq
-        << "' going out of scope";
+std::string codon::Seq::to_string(IO_FORMAT fmt, std::string_view dlm) const {
+  int len_dml = dlm.size();
+  std::string out;
+  std::string delimiter(dlm);
+  out.reserve(this->length()*static_cast<std::size_t>(3+len_dml));
+  for (const Codon& cdn : this->seq)
+    out += (cdn.to_string(fmt) + delimiter);
+  if (len_dml > 0)
+    out.erase(out.end()-len_dml, out.end());
+  out.shrink_to_fit();
+  return out;
 }
 
-std::string codon::Seq::get_seq_str(codon::OutputFormat output_format) const {
-  return this->get_seq_str(
-      std::pair<codon::locator, codon::locator>{this->get_first_loc(),
-                                                this->get_last_loc()},
-      output_format);
-}
-
-std::string codon::Seq::get_seq_str(
-    const std::pair<codon::locator, codon::locator>& segment,
-    codon::OutputFormat output_format) const {
-  const codon::locator& begin{segment.first};
-  const codon::locator& end{segment.second};
+// Shifts the alignment of the sequence by specified amount % 3 to the left.
+// Underlying operations can throw if sequence is 'gappy'
+void codon::Seq::lshift_inplace(std::size_t amount) {
   if (this->seq.empty()) {
-    PLOGD << "get_seq_strsep called on empty sequence";
-    return "";
+    throw CodonSeqError("Seq::lshift_inplace(size_t)",
+                        "Sequence is empty and cannot be shifted.");
   }
-  if ((begin > end)) {
-    if (this->seq.at(end.index).is_empty()) {
-      PLOGD << "get_seq_strsep called on empty sequence";
-      return "VOID";
-    }
-    throw std::invalid_argument(
-        "Provided invalid locator pair to get_seq_str - begin higher than end");
+  int n = static_cast<int>(amount % 3);
+  if (!n) return;
+  if (this->front().is_full() || this->front().length() + n > 3) {
+    throw CodonSeqError("Seq::lshift_inplace(size_t)",
+                        "Operation exceeds available space in first element.");
   }
-  int amount_first_codon{this->seq[begin.index].get_bases_len() - begin.shift +
-                         1};
-  int amount_last_codon{end.shift};
-  bool take_full_begin{begin.shift == 1};
-  bool take_full_end{end.shift == this->seq[end.index].get_bases_len()};
-
-  std::stringstream ss;
-  switch (output_format) {
-    case codon::OutputFormat::as_DNA: {
-      if (!take_full_begin) {
-        ss << this->get_codon_at(begin).get_bases_str();
-      }
-      std::for_each(
-          this->seq.begin() + begin.index + ((take_full_begin) ? 0 : 1),
-          this->seq.begin() + end.index + ((take_full_end) ? 1 : 0),
-          [&](const codon::Codon& codon) { ss << codon.get_bases_str(); });
-      if (!take_full_end) {
-        ss << this->get_codon_at(codon::locator{end.index, 1}, end.shift)
-                  .get_bases_str();
-      }
-      break;
-    }
-    case codon::OutputFormat::as_RNA: {
-      if (!take_full_begin) {
-        ss << codon::transcribe[this->get_codon_at(begin)];
-      }
-      std::for_each(
-          this->seq.begin() + begin.index + ((take_full_begin) ? 0 : 1),
-          this->seq.begin() + end.index + ((take_full_end) ? 1 : 0),
-          [&](const codon::Codon& codon) { ss << codon::transcribe[codon]; });
-      if (!take_full_end) {
-        ss << codon::transcribe[this->get_codon_at(codon::locator{end.index, 1},
-                                                   end.shift)];
-      }
-      break;
-    }
-    case codon::OutputFormat::as_PROT: {
-      if (!take_full_begin) {
-        ss << codon::translate[this->get_codon_at(begin)];
-      }
-      std::for_each(
-          this->seq.begin() + begin.index + ((take_full_begin) ? 0 : 1),
-          this->seq.begin() + end.index + ((take_full_end) ? 1 : 0),
-          [&](const codon::Codon& codon) { ss << codon::translate[codon]; });
-      if (!take_full_end) {
-        ss << codon::translate[this->get_codon_at(codon::locator{end.index, 1},
-                                                  end.shift)];
-      }
-      break;
-    }
-    case codon::OutputFormat::as_CDN: {
-      if (!take_full_begin) {
-        ss << this->get_codon_at(begin).get_bases_encoded();
-      }
-      std::for_each(
-          this->seq.begin() + begin.index + ((take_full_begin) ? 0 : 1),
-          this->seq.begin() + end.index + ((take_full_end) ? 1 : 0),
-          [&](const codon::Codon& codon) { ss << codon.get_bases_encoded(); });
-      if (!take_full_end) {
-        ss << this->get_codon_at(codon::locator{end.index, 1}, end.shift)
-                  .get_bases_encoded();
-      }
-      break;
-    }
+  base hopping_base;
+  while (n-- > 0) {
+    hopping_base = this->seq.back().pop(shift::ZERO);
+    auto begin = this->seq.rbegin() + 1;
+    auto final = this->seq.rend()   - 1;
+    std::for_each(begin, final, [&hopping_base](Codon& cdn){
+          hopping_base = cdn.squeeze_right(hopping_base);
+        });
+    this->front().insert_right(hopping_base);
+    if (this->back().is_empty()) this->seq.pop_back();
   }
-  return ss.str();
-};
-
-std::string codon::Seq::get_seq_strsep(codon::OutputFormat output_format,
-                                       char sep) const {
-  return this->get_seq_strsep(
-      std::pair<codon::locator, codon::locator>{this->get_first_loc(),
-                                                this->get_last_loc()},
-      output_format, sep);
 }
 
-std::string codon::Seq::get_seq_strsep(
-    const std::pair<codon::locator, codon::locator>& segment,
-    codon::OutputFormat output_format, char sep) const {
-  const codon::locator& begin{segment.first};
-  const codon::locator& end{segment.second};
+// Shifts the alignment of the sequence by specified amount % 3 to the right.
+// Underlying operations can throw if sequence is 'gappy'
+void codon::Seq::rshift_inplace(std::size_t amount) {
   if (this->seq.empty()) {
-    PLOGD << "get_seq_strsep called on empty sequence";
-    return "";
+    throw CodonSeqError("Seq::rshift_inplace(size_t)",
+                        "Sequence is empty and cannot be shifted.");
   }
-  if ((begin > end)) {
-    if (this->seq.at(end.index).is_empty()) {
-      PLOGD << "get_seq_strsep called on empty sequence";
-      return "VOID";
+  int n = static_cast<int>(amount % 3);
+  if (!n) return;
+  base hopping_base;
+  while (n-- > 0) {
+    hopping_base = this->front().pop();
+    auto begin = this->seq.begin() + 1;
+    auto final = this->seq.end()   - 1;
+    std::for_each(begin, final, [&hopping_base](Codon& cdn){
+          hopping_base = cdn.squeeze_left(hopping_base);
+        });
+    if (final->is_full()) {
+      hopping_base = final->squeeze_left(hopping_base);
+      this->seq.emplace_back(Codon(hopping_base));
+    } else {
+      final->insert_left(hopping_base);
     }
-    throw std::invalid_argument(
-        "Provided invalid locator pair to get_seq_str - begin higher than end");
-  }
-  int amount_first_codon{this->seq[begin.index].get_bases_len() - begin.shift +
-                         1};
-  int amount_last_codon{end.shift};
-  bool take_full_begin{begin.shift == 1};
-  bool take_full_end{end.shift == this->seq[end.index].get_bases_len()};
-
-  std::stringstream ss;
-  switch (output_format) {
-    case codon::OutputFormat::as_DNA: {
-      if (!take_full_begin) {
-        ss << this->get_codon_at(begin).get_bases_str() << sep;
-      }
-      std::for_each(
-          this->seq.begin() + begin.index + ((take_full_begin) ? 0 : 1),
-          this->seq.begin() + end.index + ((take_full_end) ? 1 : 0),
-          [&](const codon::Codon& codon) {
-            ss << codon.get_bases_str() << sep;
-          });
-      if (!take_full_end) {
-        ss << this->get_codon_at(codon::locator{end.index, 1}, end.shift)
-                  .get_bases_str()
-           << sep;
-      }
-      break;
-    }
-    case codon::OutputFormat::as_RNA: {
-      if (!take_full_begin) {
-        ss << codon::transcribe[this->get_codon_at(begin)] << sep;
-      }
-      std::for_each(
-          this->seq.begin() + begin.index + ((take_full_begin) ? 0 : 1),
-          this->seq.begin() + end.index + ((take_full_end) ? 1 : 0),
-          [&](const codon::Codon& codon) {
-            ss << codon::transcribe[codon] << sep;
-          });
-      if (!take_full_end) {
-        ss << codon::transcribe[this->get_codon_at(codon::locator{end.index, 1},
-                                                   end.shift)]
-           << sep;
-      }
-      break;
-    }
-    case codon::OutputFormat::as_PROT: {
-      if (!take_full_begin) {
-        ss << codon::translate[this->get_codon_at(begin)] << sep;
-      }
-      std::for_each(
-          this->seq.begin() + begin.index + ((take_full_begin) ? 0 : 1),
-          this->seq.begin() + end.index + ((take_full_end) ? 1 : 0),
-          [&](const codon::Codon& codon) {
-            ss << codon::translate[codon] << sep;
-          });
-      if (!take_full_end) {
-        ss << codon::translate[this->get_codon_at(codon::locator{end.index, 1},
-                                                  end.shift)]
-           << sep;
-      }
-      break;
-    }
-    case codon::OutputFormat::as_CDN: {
-      if (!take_full_begin) {
-        ss << this->get_codon_at(begin).get_bases_encoded() << sep;
-      }
-      std::for_each(
-          this->seq.begin() + begin.index + ((take_full_begin) ? 0 : 1),
-          this->seq.begin() + end.index + ((take_full_end) ? 1 : 0),
-          [&](const codon::Codon& codon) {
-            ss << codon.get_bases_encoded() << sep;
-          });
-      if (!take_full_end) {
-        ss << this->get_codon_at(codon::locator{end.index, 1}, end.shift)
-                  .get_bases_encoded()
-           << sep;
-      }
-      break;
-    }
-  }
-  return ss.str();
-}
-
-void codon::Seq::left_shift(std::size_t upto_loc) {
-  /* removes left most base in final codon and the starts squeeze chain to the
-   * front propogating bases up until upto_loc (only possible and meaningful
-   * when that codon is incomplete and everything is full inbetween).
-   * -> if you want to left shift but your first codon is full you can also
-   * discard one of the bases beforehand or right_shift twice to get the same
-   * alignment
-   */
-  std::size_t idx{this->get_last_idx()};
-  std::size_t final_stop{(upto_loc) ? upto_loc : this->get_first_idx()};
-  int size_at_upto_loc = this->seq.at(final_stop).get_bases_len() < 3;
-
-  // Early return for edge case during pop_base() at the final codon,
-  // might otherwise result in weird stuff.
-  if (final_stop == idx) return;
-
-  // Final stop correction in case the first idx is displaced by a VOID
-  while (this->seq.at(final_stop).is_full() && final_stop > 0) --final_stop;
-
-  if (this->seq.at(final_stop).get_bases_len() < 3) {
-    codon::base hopping_base{this->seq[idx].pop(1)};
-
-    if (this->seq.at(idx).get_bases_str() == "VOID") {
-      this->seq.pop_back();
-    }
-
-    // moving idx backwards and sqeeuze hopping back
-    while (--idx > final_stop) {
-      hopping_base = this->seq[idx].squeeze_right(hopping_base);
-    }
-    this->seq[idx].insert_right(hopping_base);
-  } else {
-    throw std::invalid_argument(
-        "Attempted to shift left but provided upto_loc and every prior Codon "
-        "is full");
+    if(this->front().is_empty()) this->seq.erase(this->seq.begin());
   }
 }
 
-void codon::Seq::right_shift(std::size_t upto_loc) {
-  /* removes right-most base in the first codon and start squeeze chain to the
-   * back propogating bases until the final one --> if last codon is already
-   * full a new one will be generated, increasing codon::Seq::seq.size() by one
-   */
-  std::size_t idx{this->get_first_idx()};
-  std::size_t final_stop{(upto_loc) ? upto_loc : get_last_idx()};
-
-  codon::base hopping_base = this->seq[idx].pop(this->seq[idx].get_bases_len());
-  // Should this operation result in the first codon being empty it will turn
-  // VOID but stay in the seq because deletion of first item is expensive.
-
-  while (++idx < final_stop) {
-    hopping_base = this->seq[idx].squeeze_left(hopping_base);
-  }
-
-  if (this->seq.at(idx).get_bases_len() < 3) {
-    this->seq[idx].insert_left(hopping_base);
-
-  } else {
-    hopping_base = this->seq[idx++].squeeze_left(hopping_base);
-    this->seq.emplace((this->seq.begin() + idx), codon::Codon(hopping_base));
-    // this should be fine assuming you have enough buffer left.
-    // if not the vector resizes automatically but it should only happen once.
-  }
-}
-codon::Seq codon::Seq::reverse() const {
-  codon::Seq copy(this);
-  copy.reverse_inplace(copy.get_first_loc(), copy.get_last_loc());
-  return copy;
-}
-codon::Seq codon::Seq::reverse(const codon::locator& start,
-                               const codon::locator& end) const {
-  codon::Seq copy(this);
-  copy.reverse_inplace(start, end);
-  return copy;
+// Returns a shifted copy of the sequence,
+// which will be shifted by specified amount % 3 to the left.
+// Underlying operations can throw if sequence is 'gappy'
+codon::Seq codon::Seq::lshift(std::size_t amount) {
+  codon::Seq tmp = this;
+  tmp.lshift_inplace(amount);
+  return tmp;
 }
 
-void codon::Seq::reverse_inplace() {
-  codon::Seq::reverse_inplace(this->get_first_loc(), this->get_last_loc());
+// Returns a shifted copy of the sequence,
+// which will be shifted by specified amount % 3 to the left.
+// Underlying operations can throw if sequence is 'gappy'
+codon::Seq codon::Seq::rshift(std::size_t amount) {
+  codon::Seq tmp = this;
+  tmp.rshift_inplace(amount);
+  return tmp;
 }
 
-void codon::Seq::reverse_inplace(const codon::locator& start,
-                                 const codon::locator& end) {
-  if (!this->is_locator_valid(start) || !this->is_locator_valid(end)) {
-    PLOGF << "Invalid locator passed to reverse_inplace(loc, loc)";
-    throw std::invalid_argument(
-        "Invalid locators passed to reverse_inplace function call");
-  }
-  start.verify_shift();
-  end.verify_shift();
-
-  int left_overhang =
-      this->seq.at(start.index).get_bases_len() - start.shift + 1;
-  int right_overhang = end.shift;
-  codon::Codon& left_codon = this->seq[start.index];
-  codon::Codon& right_codon = this->seq[end.index];
-
-  codon::Codon temp_left("VOID");
-  codon::Codon temp_right("VOID");
-
-  for (int counter{left_overhang}; counter > 0; counter--) {
-    temp_left.insert_right(left_codon.pop());
-  }  // Results in reversed temporary
-  for (int counter{right_overhang}; counter > 0; counter--) {
-    temp_right.insert_left(right_codon.pop(1));
-  }  // Results in reversed temporary
-
-  while (!left_codon.is_full() && !temp_right.is_empty()) {
-    left_codon.insert_right(temp_right.pop(1));
-  }
-  while (!right_codon.is_full() && !temp_left.is_empty()) {
-    right_codon.insert_left(temp_left.pop());
-  }
-
-  // switch everything inbetween
-  for (int i{1}; (start.index + i) <= (end.index - i); ++i) {
-    this->seq[start.index + i].reverse_inplace();
-    if ((start.index + i) != (end.index - i)) {
-      this->seq[end.index - i].reverse_inplace();
-      codon::Codon temp(this->seq[start.index + i]);
-      this->seq[start.index + i] = this->seq[end.index - i];
-      this->seq[end.index - i] = temp;
-    }
-  }
-  // insert leftovers
-  while (!temp_right.is_empty()) {
-    this->insert_base(temp_right.pop(), codon::locator({start.index + 1, 1}));
-  }
-  while (!temp_left.is_empty()) {
-    this->insert_base(temp_left.pop(), codon::locator({end.index, 1}));
-  }
-
-  // fill any gaps that are still left
-  while (!this->seq[end.index].is_full() &&
-         (end.index < this->get_last_idx())) {
-    this->left_shift(end.index);
-  }
-  while (!this->seq[start.index].is_full() &&
-         (start.index < this->get_last_idx())) {
-    this->left_shift(start.index);
-  }
+codon::Seq Seq::reverse() const {
+  Seq tmp{this};
+  tmp.reverse_inplace();
+  return tmp;
+}
+codon::Seq Seq::deep_reverse() const {
+  Seq tmp{this};
+  tmp.deep_reverse_inplace();
+  return tmp;
+}
+void Seq::reverse_inplace() {
+  this->reverse_inplace(begin(), end());
+}
+void Seq::deep_reverse_inplace() {
+  this->deep_reverse_inplace(base_begin(), base_end());
 }
 
+Seq Seq::reverse(Seq::const_iterator it_start,
+                 Seq::const_iterator it_end) const {
+  Seq tmp{this};
+  auto tmp_start = std::next(tmp.begin(), std::distance(cbegin(), it_start));
+  auto tmp_end   = std::next(tmp.begin(), std::distance(cbegin(), it_end));
+  tmp.reverse_inplace(tmp_start, tmp_end);
+  return tmp;
+}
+
+Seq Seq::deep_reverse(Seq::const_base_iterator bIt_start,
+                      Seq::const_base_iterator bIt_end) const {
+  Seq tmp{this};
+  auto tmp_start = std::next(
+      tmp.base_begin(), std::distance(base_begin(), bIt_start));
+  auto tmp_end   = std::next(
+      tmp.base_begin(), std::distance(base_begin(), bIt_end));
+  tmp.deep_reverse_inplace(tmp_start, tmp_end);
+  return tmp;
+}
+
+void Seq::reverse_inplace(Seq::iterator it_start,
+                          Seq::iterator it_end) {
+  if (it_start < this->begin() || it_end > this->end()) {
+    throw CodonSeqError("Seq::reverse_inplace(iterator, iterator)",
+                        "Passed iterators are out of bound and exceed sequence.");
+  }
+  if (it_start > it_end) {
+    throw CodonSeqError("Seq::reverse_inplace(iterator, iterator)",
+                        "Iterators are passed in wrong order: it_start > it_end.");
+  }
+  if (!std::prev(it_end)->is_full() && it_start != this->begin()) {
+    throw CodonSeqError("Seq::reverse_inplace(iterator, iterator)",
+                        std::format("The final codon is incomplete and cannot be swapped "
+                        "with the specified start without creating a gap and violating "
+                        "Seq invariant:\n'All Codons except for first and last are full'\n\n"
+                        "======={}====//===={}\n"
+                        "~~~~~~~^^^~~~~~~~~~~{}",
+                        it_start->to_strv(), std::prev(it_end)->to_strv(),
+                        std::string(std::prev(it_end)->length(), '^')));
+  }
+  std::ranges::reverse(it_start, it_end);
+}
+
+void Seq::deep_reverse_inplace(codon::Seq::base_iterator bIt_start,
+                               codon::Seq::base_iterator bIt_end) {
+  if (bIt_start < this->base_begin() || bIt_end > this->base_end()) {
+    throw CodonSeqError("Seq::deep_reverse_inplace(base_iterator, base_iterator)",
+                        "Passed iterators are out of bound and exceed sequence.");
+  }
+  if (bIt_start > bIt_end) {
+    throw CodonSeqError("Seq::deep_reverse_inplace(base_iterator, base_iterator)",
+                        "Iterators are passed in wrong order: it_start > it_end.");
+  }
+  std::ranges::reverse(bIt_start, bIt_end);
+}
+
+
+// Returns a flipped copy of the sequence.
 codon::Seq codon::Seq::flip() const {
-  codon::Seq copy(this);
-  copy.flip_inplace(copy.get_first_loc(), copy.get_last_loc());
-  return copy;
+  Seq tmp{this};
+  tmp.flip_inplace();
+  return tmp;
 }
 
-codon::Seq codon::Seq::flip(codon::locator start, codon::locator end) const {
-  codon::Seq copy(this);
-  copy.flip_inplace(start, end);
-  return copy;
+// Returns a copy of the sequence with [it_start, it_end) flipped.
+codon::Seq codon::Seq::flip(Seq::const_iterator it_start, Seq::const_iterator it_end) const {
+  Seq tmp{this};
+  auto tmp_start = std::next(tmp.begin(), std::distance(cbegin(), it_start));
+  auto tmp_end   = std::next(tmp.begin(), std::distance(cbegin(), it_end));
+  tmp.flip_inplace(tmp_start, tmp_end);
+  return tmp;
 }
 
+//Copies and returns a variant sequence with the specified range flipped
+codon::Seq codon::Seq::flip(codon::Seq::const_base_iterator bIt_start,
+                            codon::Seq::const_base_iterator bIt_end) const {
+  Seq tmp{this};
+  auto tmp_start = std::next(tmp.base_begin(), std::distance(base_cbegin(), bIt_start));
+  auto tmp_end   = std::next(tmp.base_begin(), std::distance(base_cbegin(), bIt_end));
+  tmp.flip_inplace(tmp_start, tmp_end);
+  return tmp;
+}
+
+// Flips the sequence
 void codon::Seq::flip_inplace() {
-  this->flip_inplace(this->get_first_loc(), this->get_last_loc());
+  this->flip_inplace(this->begin(), this->end());
 }
 
-void codon::Seq::flip_inplace(codon::locator start, codon::locator end) {
-  if (!this->is_locator_valid(start) || !this->is_locator_valid(end)) {
-    PLOGF << "Invalid locator passed to reverse_inplace(loc, loc)";
-    throw std::invalid_argument(
-        "Invalid locators passed to reverse_inplace function call");
-  }
-  start.verify_shift();
-  end.verify_shift();
-  std::stringstream ss;
-
-  int len_end{this->seq[end.index].get_bases_len()};
-  bool flip_start{(start.shift == 1) ? true : false};
-  bool flip_end{(end.shift == len_end) ? true : false};
-  ss << "Flipping sequence from {" << start.index << ", " << start.shift
-     << "} to {" << end.index << ", " << end.shift
-     << "\nflip_start = " << ((flip_start) ? "True" : "False")
-     << "\nflip_end   = " << ((flip_end) ? "True" : "False")
-     << "\nStart Codon = " << this->seq[start.index].get_bases_str()
-     << "\nFinal Codon = " << this->seq[end.index].get_bases_str();
-  // left side
-  if (!flip_start) {
-    codon::Codon& start_codon{this->seq[start.index]};
-    int amount_flip{start_codon.get_bases_len() - start.shift + 1};
-    codon::Codon temp("VOID");
-    while (amount_flip--) {
-      temp.insert_right(start_codon.pop());
-    }
-    temp.flip_inplace();
-    while (!temp.is_empty()) {
-      start_codon.insert_right(temp.pop());
-    }
-  }
-  if (!flip_end) {
-    codon::Codon& end_codon{this->seq[end.index]};
-    int amount_flip{start.shift};
-    codon::Codon temp("VOID");
-    while (amount_flip--) {
-      temp.insert_left(end_codon.pop(1));
-    }
-    temp.flip_inplace();
-    while (!temp.is_empty()) {
-      end_codon.insert_left(temp.pop(1));
-    }
-  }
-  std::for_each(this->seq.begin() + start.index + ((flip_start) ? 0 : 1),
-                this->seq.begin() + end.index + ((flip_end) ? 1 : 0),
-                [](codon::Codon& codon) { codon.flip_inplace(); });
+// Flips the subsequence specified by [it_start, it_end)
+void codon::Seq::flip_inplace(Seq::iterator it_start, Seq::iterator it_end) {
+  std::ranges::for_each(
+      it_start,
+      it_end,
+      [](Codon& cdn){cdn.flip_inplace();}
+  );
 }
 
-void codon::Seq::insert_base(codon::base base, codon::locator locator) {
-  if (this->seq.at(locator.index).get_bases_len() < 3) {
-    // incase locator.index is already an incomplete codon
-    switch (locator.shift) {
-      case 1: {
-        this->seq[locator.index].insert_left(base);
-        break;
-      }
-      case 2: {
-        if (this->seq[locator.index].get_bases_len() == 2) {
-          codon::base temp = this->seq[locator.index].pop(2);
-          this->seq[locator.index].insert_right(base);
-          this->seq[locator.index].insert_right(temp);
-        } else
-          this->seq[locator.index].insert_right(base);
-        break;
-      }
-      case 3: {
-        this->seq[locator.index].insert_right(base);
-        break;
-      }
-    }
-    return;
+//Flips the specified range of the sequence inplace
+void codon::Seq::flip_inplace(codon::Seq::base_iterator bIt_start,
+                              codon::Seq::base_iterator bIt_end) {
+  //Not using std::ranges::transform(start, end, complement) because it would add read write overhead
+  //Not using std::ranges::for_each(start, end, [](auto&&) -> void because thats a hack
+  for (auto it = bIt_start; bIt_start != bIt_end; ++bIt_start) {
+    (*bIt_start).flip();
   }
+}
 
-  codon::base hopping_base;
-
-  switch (locator.shift) {
-    case 1: {
-      hopping_base = this->seq[locator.index].squeeze_left(base);
-      break;
+// Inserts a base at the specified location
+// Expensive operation
+// WARNING: Does not handle wild sequences at the moment
+void codon::Seq::insert_base(codon::Seq::base_iterator it, codon::base base){
+  try {
+    codon::Codon& insert_loc = *it.get_ptr();
+    const bool incomplete_insert_loc = !insert_loc.is_full();
+    int swaps = insert_loc.length() - static_cast<int>(it.get_shift());
+    while (swaps--) {
+      codon::base tmp = *it;
+      *it = base;
+      base = tmp;
+      it++;
     }
-    case 2: {
-      hopping_base = this->seq[locator.index].pop(3);
-      codon::base temp = this->seq[locator.index].pop(2);
-      this->seq[locator.index].insert_right(base);
-      this->seq[locator.index].insert_right(temp);
-      break;
-    }
-    case 3: {
-      hopping_base = this->seq[locator.index].pop(3);
-      this->seq[locator.index].insert_right(base);
-      break;
-    }
-  }
-  ++locator.index;
-
-  while (locator.index <= this->get_last_idx()) {
-    if (this->seq[locator.index].get_bases_len() == 3)
-      hopping_base = this->seq[locator.index].squeeze_left(hopping_base);
-    else {
-      this->seq[locator.index].insert_left(hopping_base);
+    if (incomplete_insert_loc) {
+      insert_loc.insert_right(base);
       return;
-      // no need to propogate anymore
     }
-    ++locator.index;
+    std::ranges::for_each(iterator{it.get_ptr()}, end() - 1,
+                          [&base](codon::Codon& cdn) {
+                            base = cdn.squeeze_left(base);
+                          });
+    if (!this->back().is_full()) {
+      this->back().insert_left(base);
+    } else {
+      base = this->back().squeeze_left(base);
+      this->seq.emplace_back(codon::Codon(base));
+    }
+  } catch (const std::exception& err) {
+    throw CodonSeqError("Seq::insert_base(base_iterator, base)",
+                        std::format(
+                          "Exception caught during execution:\n"
+                          "Iterator: {{{}, {}}}\n"
+                          "Target:   {{{}, {}}}\n"
+                          "Insert:   '{}'\n"
+                          "Original Message:\n{}",
+                          static_cast<std::ptrdiff_t>(it.get_ptr() - this->seq.data()),
+                          static_cast<int>(it.get_shift()),
+                          it.get_ptr()->to_strv(), it.get_ptr()->to_strv(cdn_BIN),
+                          codon::enum_to_strv(base, NRML),
+                          err.what()));
   }
-  /* Program can reach this point if final Codon is already full and we have to
-   * make a new codon can lead to resizing but effect is minimal because of
-   * existing buffer
-   */
-  this->seq.emplace_back(codon::Codon(hopping_base));
 }
 
-void codon::Seq::insert_codon(codon::Codon codon_insert,
-                              codon::locator locator) {
-  /* insert a codon into sequence, squeezing it into already existing
-   * codon(s) when locator.shift > 0, will split codon if VOID is provided
-   */
-  hm_handleMemoryAndError(codon_insert, locator);
-  int size_original = this->seq[locator.index].get_bases_len();
-  int size_insert = codon_insert.get_bases_len();
-
-  // early exit for edge-case: insert can fit in location
-  if (size_original + size_insert <= 3) {
-    while (size_insert--) {
-      /* INFO: This will momentarily use an invalidated locator when pop removes
-       * only available base at end, creating an intermediate VOID for
-       * insert_base. Codon::pop() does not delete empty codons; only
-       * Seq::pop_base() does.
-       */
-      this->insert_base(codon_insert.pop(codon_insert.get_bases_len()),
-                        locator);
+// Inserts a base at the specified location using a base_iterator.
+// Allows for the insertion in the middle or end of a codon.
+// Expensive operation
+// WARNING: Does not handle wild sequences at the moment
+void Seq::insert_codon(codon::Seq::base_iterator it,
+                       codon::Codon codon) {
+  try {
+    // Equivalent to insert_codon with iterator
+    if (it.get_shift() == shift::ZERO) {
+      this->insert_codon(codon::Seq::iterator(it.get_ptr()), codon);
+      return;
     }
-    return;
+    std::queue<codon::base> base_buffer{};
+    while (!codon.is_empty()) {
+      base_buffer.emplace(codon.pop(shift::ZERO));
+    }
+    while (it != this->base_end()) {
+      base_buffer.emplace(codon::base(*it));
+      *it = base_buffer.front();
+      base_buffer.pop();
+      ++it;
+    }
+    while (!base_buffer.empty()) {
+      this->push_back(base_buffer.front());
+      base_buffer.pop();
+    }
+  } catch (const std::exception& err) {
+    throw CodonSeqError("Seq::insert_codon(base_iterator, codon)",
+                        std::format(
+                          "Exception caught during execution:\n"
+                          "Iterator: {{{}, {}}}\n"
+                          "Target:   {{{}, {}}}\n"
+                          "Insert:   '{}'\n"
+                          "Original Message:\n{}",
+                          static_cast<std::ptrdiff_t>(it.get_ptr() - this->seq.data()),
+                          static_cast<int>(it.get_shift()),
+                          it.get_ptr()->to_strv(), it.get_ptr()->to_strv(cdn_BIN),
+                          codon.to_strv(),
+                          err.what()));
   }
+}
 
-  // make space and new buffer if not large enough
-  if ((this->seq.size() + 2) < this->seq.capacity()) {
-    this->seq.reserve(static_cast<std::size_t>((this->seq.size() + 2) * 1.2));
-    PLOGD << "RESERVING MORE MEMORY FOR SEQUENCE";
+// Inserts a codon at the specified location using a iterator.
+// Expensive operation
+// WARNING: Does not handle wild sequences at the moment
+void Seq::insert_codon(codon::Seq::iterator it,
+                       codon::Codon codon) {
+  while (it != this->end()) {
+    while (!it->is_empty() && !codon.is_full()) {
+      codon.insert_right(it->pop(shift::ZERO));
+    }
+    std::swap(*it++, codon);
   }
+  if (!codon.is_empty()) {
+    this->push_back(codon);
+  }
+}
 
-  if (locator.shift == 1) {
-    std::vector<codon::Codon>::iterator it_seq{this->seq.begin() +
-                                               locator.index};
-    this->seq.insert(it_seq, std::move(codon_insert));
-    while (!this->seq[locator.index].is_full() &&
-           locator.index < this->get_last_idx()) {
-      left_shift(locator.index);
-    }
-    return;
-  } else {
-    // STEP 1 REARRANGE AND COMBINE
-    int amount_expelled =
-        this->seq[locator.index].get_bases_len() - locator.shift + 1;
-    codon::Codon expelled = Codon("VOID");
-    while (amount_expelled--) {
-      expelled.insert_left(this->seq[locator.index].pop());
-    }
+// WARNING: Does not handle wild sequences at the moment
+void Seq::insert_seq(codon::Seq::iterator it, const codon::Seq& other) {
+  if (!other.size())
+    throw CodonSeqError("Seq::insert_seq(iterator, Seq)",
+                        "Invalid Input: Insert is empty.");
+  this->seq.reserve(this->size() + other.size());
+  //switching to vector iterators
+  auto it_low = this->seq.insert(vec_iter(it), other.seq.begin(), other.seq.end());
+  auto it_high = it_low + other.size();
+  it_low = it_high - 1;
 
-    // fill up original locator.index codon
-    while (!this->seq[locator.index].is_full()) {
-      if (codon_insert.get_bases_len() > 0)
-        this->seq[locator.index].insert_right(codon_insert.pop(1));
-      else if (expelled.get_bases_len() > 0)
-        codon_insert.insert_right(expelled.pop(1));
-      else {
-        if (locator.index < this->get_last_idx()) {
-          left_shift(locator.index);
-        } else {
+  //necessary clean up if right anneal is not clean
+  if (!other.seq.back().is_full()) {
+    while (it_high != this->seq.end()) {
+      while (!it_low->is_full() && !it_high->is_empty()) {
+        it_low->insert_right(it_high->pop(shift::ZERO));
+      }
+      it_low++;
+      it_high++;
+    }
+    if (this->back().is_empty()) this->seq.pop_back();
+  }
+}
+
+// WARNING: Does not handle wild sequences at the moment
+void Seq::insert_seq(codon::Seq::base_iterator bIt, const codon::Seq& other) {
+  if (!other.size())
+    throw CodonSeqError("Seq::insert_seq(base_iterator, Seq)",
+                        "Invalid Input: Insert is empty.");
+  this->seq.reserve(this->size() + other.size() + 2);
+  // + 2 added as buffer to account for funky insert anneal combination
+
+  std::queue<codon::base> anneal_buffer{};
+  int shift_insert = static_cast<int>(bIt.get_shift());
+  codon::Codon& insert_locus = *bIt.get_ptr();
+  int n_removal = insert_locus.length() - shift_insert;
+  while (n_removal--) anneal_buffer.push(insert_locus.pop());
+  //switching to vector iterators
+  codon::Seq::iterator cdn_it{bIt.get_ptr()};
+  auto it_high = this->seq.insert(vec_const_iter(cdn_it) + 1,
+                                           other.seq.begin(),
+                                           other.seq.end());
+  //it_low and it_high is a sliding window
+  auto it_low = it_high - 1;
+  auto iter_anneal_right = it_high + other.size();
+  while (it_high != iter_anneal_right) {
+    while (!it_low->is_full()) {
+      if (it_high->is_empty()) {
+        it_high++;
+        continue;
+      }
+      it_low->insert_right(it_high->pop(shift::ZERO));
+    }
+  it_low++;
+  it_high++;
+  }
+  //after reaching the end of the insert anneal buffer is priorities for filling
+  while (!anneal_buffer.empty()) {
+    if (!it_high->is_full()) {
+      //insert in end of insert
+      it_high->insert_right(anneal_buffer.front());
+      anneal_buffer.pop();
+    } else {
+      codon::Seq::base_iterator bIt_right_anneal{&*it_high, codon::shift::ZERO};
+      this->insert_base(bIt_right_anneal, anneal_buffer.front());
+      anneal_buffer.pop();
+    }
+  }
+  if (!it_low->is_full()
+  || (!it_high->is_full() && iter_anneal_right != this->seq.end() - 1)) {
+    while (it_high != this->seq.end() && it_low != it_high) {
+      while (!it_low->is_full()) {
+        if (it_high->is_empty()) {
+          it_high++;
           break;
         }
+        it_low->insert_right(it_high->pop(shift::ZERO));
       }
+      it_low++;
     }
-    while (expelled.get_bases_len() > 0)
-      codon_insert.insert_right(expelled.pop(1));
   }
+  // TODO: Verify if this is necessary!
+  this->seq.erase(std::remove_if(
+        this->seq.begin(),
+        this->seq.end(),
+        [](const codon::Codon& cdn) {return cdn.is_empty();}),
+      this->seq.end());
+}
 
-  // STEP 2 PUSH THAT INSERT IN
-  if (locator.index == this->get_last_idx()) {
-    this->seq.emplace_back(std::move(codon_insert));
+void Seq::push_back(base base) {
+  if (!size() || back().is_full()) {
+    seq.emplace_back(codon::Codon(base));
   } else {
-    std::vector<codon::Codon>::iterator it_seq{this->seq.begin() +
-                                               locator.index + 1};
-    this->seq.insert(it_seq, std::move(codon_insert));
-
-    while (this->seq[locator.index + 1].get_bases_len() < 3 &&
-           (locator.index + 1 < this->get_last_idx())) {
-      this->left_shift(locator.index + 1);
-    }
-    while (this->seq[locator.index].get_bases_len() < 3 &&
-           (locator.index < this->get_last_idx())) {
-      this->left_shift(locator.index);
-    }
+    back().insert_right(base);
   }
 }
 
-void codon::Seq::insert_seq(codon::Seq other, codon::locator locator) {
-  hm_handleMemoryAndError(other, locator);
-
-  // edge case other.seq.size = 1 -> insert_codon
-  if (other.get_seq_trulen("bp") <= 3) {
-    this->insert_codon(other.get_codon_at(other.get_first_loc()), locator);
-    return;
-  }
-
-  codon::Codon second_anneal{hm_inseq_handleLeftAnneal(other, locator)};
-
-  // bypass for edge case: insert can fit into codon
-  if (other.get_seq_trulen("bp") <= 3) {
-    hm_inseq_edge_insertSizeLow(other, locator, second_anneal);
-    return;
-  }
-
-  hm_inseq_bluntInsert(other);
-
-  // bypass for edge case: insertion in final codon of seq
-  if (this->get_last_idx() == locator.index) {
-    hm_inseq_edge_Insertion3Term(other, second_anneal);
-    return;
-  }
-
-  hm_inseq_Insertion(other, locator, second_anneal);
-}
-
-void codon::Seq::push_back(codon::base base) {
-  if (!this->seq.at(this->get_last_idx()).is_full()) {
-    this->seq.at(this->get_last_idx()).insert_right(base);
+void Seq::push_back(Codon codon) {
+  if (!this->size() || this->back().is_full()) {
+    this->seq.emplace_back(std::move(codon));
   } else {
-    this->seq.emplace_back(codon::Codon(base));
-  }
-}
-
-void codon::Seq::push_back(codon::Codon codon) {
-  hm_handleMemoryAndError(codon);
-
-  std::size_t last_idx{this->get_last_idx()};
-  while (!codon.is_empty()) {
-    if (this->seq.at(last_idx).is_full()) {
-      this->seq.emplace_back(std::move(codon));
-      return;
+    while (!codon.is_empty()) {
+      if (this->seq.back().is_full()) {
+        this->seq.emplace_back(std::move(codon));
+        return;
+      }
+      this->back().insert_right(codon.pop(shift::ZERO));
     }
-    this->seq.at(last_idx).insert_right(codon.pop(1));
   }
 }
 
-void codon::Seq::push_back(codon::Seq sequence) {
-  hm_handleMemoryAndError(sequence);
-
+// WARNING: Does not handle wild sequences at the moment
+void Seq::push_back(Seq sequence) {
   if (this->seq.empty()) {
-    for (codon::Codon& curr_codon : sequence.seq) {
+    for (Codon& curr_codon : sequence.seq) {
       this->seq.emplace_back(std::move(curr_codon));
     }
     return;
   }
 
-  std::size_t last_idx{this->get_last_idx()};
-  while (!this->seq.at(last_idx).is_full() && !sequence.seq.empty()) {
-    this->seq.at(last_idx).insert_right(
-        sequence.pop_base(sequence.get_first_loc()));
-  }
-  if (!sequence.get_seq_trulen("bp")) {
-    return;
-  }
-  while (sequence.get_first_idx() < sequence.get_last_idx() &&
-         !sequence.get_codon_at(get_first_loc()).is_full()) {
-    sequence.left_shift();
-  }
+  if (!sequence.size())
+    throw CodonSeqError("Seq::push_back(Seq)",
+                        "Invalid Input: Sequence is empty.\n"
+                        "Operation is disallowed because it would increase risk to invalidate "
+                        "Seq invariant:\n'All Codons except for first and last are full'");
 
-  for (codon::Codon& codon : sequence.seq) {
-    this->seq.emplace_back(std::move(codon));
-  }
+  this->seq.reserve(this->size() + sequence.size());
+  std::ranges::for_each(sequence, [&](const Codon& cdn){
+      this->push_back(cdn);
+  });
 }
 
-codon::Codon codon::Seq::get_codon_at(const codon::locator& locator,
-                                      int size_cut, bool overflow) const {
-  // will silently ignore a size_cut that is too large if overflow is not set
-  // true
-  if (size_cut > 3) {
-    throw std::invalid_argument(
-        "Provided size_cut larger than three to .get_codon_at()");
+// WARNING: Does not handle wild sequences at the moment
+base Seq::pop_base(base_iterator b_it) {
+  base popped_base = b_it.get_ptr()->pop(b_it.get_shift());
+  auto cdn_it_pop = Seq::iterator(b_it.get_ptr());
+  auto cdn_it_end = this->end() - 1;
+  base hopping_base = this->back().pop(shift::ZERO);
+  while (--cdn_it_end != cdn_it_pop) {
+    hopping_base = cdn_it_end->squeeze_right(hopping_base);
   }
-  locator.verify_shift();
-  if (!this->is_locator_valid(locator)) {
-    throw std::invalid_argument(
-        "Tried to use invalid locator on sequence during .get_codon_at()");
-  }
-
-  if (size_cut <= 0 ||
-      this->seq.at(locator.index).get_bases_len() < locator.shift) {
-    return codon::Codon("VOID");
-  } else {
-    codon::Codon codon_copy{this->seq.at(locator.index)};
-    for (int i{1}; i < (locator.shift); ++i) {
-      codon_copy.pop(1);
-    }
-    if (codon_copy.get_bases_len() >= size_cut) {
-      while (codon_copy.get_bases_len() > size_cut) {
-        codon_copy.pop(codon_copy.get_bases_len());
-      }
-      return codon_copy;
-    } else if (overflow && codon_copy.get_bases_len() < size_cut &&
-               locator.index < this->get_last_idx()) {
-      for (int i{1}; codon_copy.get_bases_len() < size_cut; i++) {
-        if (locator.index + i > this->get_last_idx()) {
-          PLOGW << "Exhausted range of sequence while trying to complete "
-                   "specified size_cut of get_codon_at()";
-          break;
-        }
-        codon::Codon next_codon_copy{this->seq.at(locator.index + i)};
-        int amount_needed{size_cut - codon_copy.get_bases_len()};
-        while (amount_needed-- && !next_codon_copy.is_empty()) {
-          codon_copy.insert_right(next_codon_copy.pop(1));
-        }
-      }
-    }
-    return codon_copy;
-  }
-}
-
-std::size_t codon::Seq::get_seq_len() const {
-  /* Attention: This function return the lenght of the underlying vector,
-   * meaning the amount of codon objects, also including any VOIDs.
-   * For the true length use get_true_len() the amount of bases or complete
-   * codons.
-   */
-  return this->seq.size();
-}
-
-std::size_t codon::Seq::get_seq_trulen(std::string_view how) const {
-  if (how == "codons") {
-    std::size_t idx_left{this->get_first_idx()};
-    std::size_t idx_right{this->get_last_idx()};
-    if (idx_right == 0) {
-      // if the the sequence only holds VOIDs get_first_idx will be equal to
-      // size will be zero if there is just one non-empty codon
-      return (idx_left) ? 0 : 1;
-    }
-    return (idx_right - idx_left + 1);
-  } else if (how == "bp" || how == "bases") {
-    std::size_t bases{0};
-    std::for_each(this->seq.begin(), this->seq.end(),
-                  [&](const codon::Codon& curr_codon) {
-                    bases += curr_codon.get_bases_len();
-                  });
-    return bases;
-  } else {
-    std::string message = "Expected 'codons', 'bp' or 'bases' but received ";
-    message += how;
-    throw std::invalid_argument(message);
-  }
-}
-
-std::size_t codon::Seq::get_first_idx() const {
-  std::size_t idx_fwd = 0;
-  std::size_t seq_size{this->seq.size()};
-  while (idx_fwd < seq_size && !this->seq.at(idx_fwd).get_bases_len()) {
-    ++idx_fwd;
-  }
-  return idx_fwd;
-}
-std::size_t codon::Seq::get_last_idx() const {
-  if (this->seq.empty()) return 0;
-  std::size_t idx_rev = this->seq.size() - 1;
-  while (idx_rev && !(this->seq.at(idx_rev).get_bases_len())) {
-    --idx_rev;
-  }
-  return idx_rev;
-}
-
-codon::base codon::Seq::pop_base(codon::locator locator) {
-  // locator.index = [0, 1, 2, ... seq.size() - 1] index of seq where pop
-  // should be taking place. shift_loc  = [1, 2, 3]
-  // After removal seq will shift left to fill hole.
-  //   [1] base_1 [2] base_2 [3] base_3
-  //   any number above 3 will be treated as 3, squeezing out prior base 3.
-  locator.verify_shift();
-  if (!this->is_locator_valid(locator)) {
-    throw std::invalid_argument(
-        "Tried to use invalid locator on sequence during pop_base()");
-  } else if (this->get_codon_at(locator.index).is_empty()) {
-    throw std::invalid_argument("Tried to use pop_base() on empty Codon");
-  }
-
-  codon::base popped_base;
-  popped_base = this->seq[locator.index].pop(locator.shift);
-  if (locator.index < this->get_last_idx()) {
-    this->left_shift(locator.index);
-  }
-  while (!this->seq.empty() && this->seq.back().is_empty()) {
-    this->seq.pop_back();
-  }
+  cdn_it_pop->insert_right(hopping_base);
+  if (this->back().is_empty()) this->seq.pop_back();
   return popped_base;
 }
 
-codon::Codon codon::Seq::pop_codon(codon::locator locator, int size_cut) {
-  /* size_cut defaults to three but will remove less
-   * if <3 bases are available
-   */
 
-  locator.verify_shift();
-  if (!this->is_locator_valid(locator) ||
-      !this->is_locator_valid(locator + size_cut - 1))
-    throw std::invalid_argument("Provided an invalid locator to pop_codon");
-  if (size_cut > 3) {
-    throw std::invalid_argument(
-        "Provided size_cut argument larger than 3 to pop_codon() - use "
-        "pop_seq() instead");
-  }
+// WARNING: Does not handle wild sequences at the moment
+Codon Seq::pop_codon(base_iterator b_it, int size_cut) {
+  if (size_cut > 3 || size_cut < 1)
+    throw CodonSeqError("Seq::pop_codon(base_iterator, int)",
+                        std::format(
+                          "Expected size_cut between 1-3 but received '{}'", size_cut));
+  if (std::distance(b_it, this->base_end()) < size_cut)
+    throw CodonSeqError("Seq::pop_codon(base_iterator, int)",
+                        std::format(
+                          "The specified size_cut of '{}' cannot be satisfied "
+                          "becauce base_iterator is too close to sequence end.\n"
+                          "Maximum cutout possible at location is '{}'.",
+                          size_cut, std::distance(b_it, this->base_end())));
 
-  // edge case: size_cut = 0
-  codon::Codon popped_codon("VOID");
-  if (size_cut <= 0) {
-    return popped_codon;
-  }
+  Codon popped_codon{};
+  codon::Codon& left_cdn = *b_it.get_ptr();
+  codon::Codon& right_cdn = *(b_it.get_ptr() + 1);
+  int rm_n_left = left_cdn.length() - static_cast<int>(b_it.get_shift());
+  int rm_n_right = size_cut - rm_n_left;
 
-  int original_len = this->seq.at(locator.index).get_bases_len();
-  int overflow = (locator.shift - 1) + (size_cut - original_len);
-  if (overflow < 0) overflow = 0;
-  int cut_main = size_cut - overflow;
-  PLOGD << "Calculated overflow = " << overflow << " (shift = " << locator.shift
-        << ", original_len = " << original_len << ", size_cut = " << size_cut
-        << ") and cut main = " << cut_main;
+  while(rm_n_left-- > 0) popped_codon.insert_right(left_cdn.pop());
+  while(rm_n_right-- > 0) popped_codon.insert_right(right_cdn.pop(codon::shift::ZERO));
 
-  while (cut_main) {
-    popped_codon.insert_right(this->seq[locator.index].pop(locator.shift));
-    --cut_main;
-  }
-  while (overflow && (locator.index + 1 <= this->get_last_idx())) {
-    popped_codon.insert_right(this->seq[locator.index + 1].pop(1));
-    --overflow;
-  }
+  auto cdn_it_left  = vec_iter(b_it.get_ptr());
+  auto cdn_it_right = std::next(cdn_it_left);
 
-  // early exit in case we end section was removed
-  if (locator.index >= this->get_last_idx()) {
-    while (this->seq.back().is_empty()) {
-      this->seq.pop_back();
+  while (cdn_it_right != this->seq.end()) {
+    if (cdn_it_left->is_empty()) {
+      cdn_it_right = this->seq.erase(cdn_it_left);
+      cdn_it_left = std::prev(cdn_it_right);
+      if (cdn_it_left->is_full()
+          && (cdn_it_right->is_full()
+              || cdn_it_right == std::prev(this->seq.end()))) {
+        break;  // if end conditions are satisfied by the deletion
+      }
+      continue; // closing annealing gap further
     }
-    return popped_codon;
+    while (!cdn_it_left->is_full() && !cdn_it_right->is_empty()) {
+      cdn_it_left->insert_right(cdn_it_right->pop(shift::ZERO));
+    }
+    if (!cdn_it_left->is_full() && cdn_it_right->is_empty()) {
+      ++cdn_it_right;
+    } else {
+      ++cdn_it_left;
+      ++cdn_it_right;
+    }
   }
-
-  // Filling in the created gaps by shifting the codons
-  int size_main = this->seq[locator.index].get_bases_len();
-  int size_adj = this->seq[locator.index + 1].get_bases_len();
-  while (size_adj < 3 && (locator.index + 1 < this->get_last_idx())) {
-    this->left_shift(locator.index + 1);
-    ++size_adj;
-  }
-  while (size_main < 3 && (locator.index < this->get_last_idx())) {
-    this->left_shift(locator.index);
-    ++size_main;
-  }
-  while (this->seq.back().is_empty()) {
-    this->seq.pop_back();
-  }
+  if (this->back().is_empty()) this->seq.pop_back(); // failsafe
   return popped_codon;
 }
 
-codon::Seq codon::Seq::pop_seq(codon::locator locator,
-                               std::size_t size_cut_bp) {
-  return this->pop_seq(locator, locator + size_cut_bp - 1);
-  // -1 because size_cut != distance which would be 0 on size_cut == 1
+// WARNING: Does not handle wild sequences at the moment
+codon::Codon Seq::pop_codon(codon::Seq::iterator it) {
+  Codon popped_codon{*it};
+  this->seq.erase(vec_iter(it));
+  return popped_codon;
 }
 
-codon::Seq codon::Seq::pop_seq(codon::locator locator_start,
-                               codon::locator locator_end) {
-  // locator validation
-  locator_start.verify_shift();
-  if (!this->is_locator_valid(locator_start))
-    throw std::invalid_argument("Provided an invalid locator_start to pop_seq");
-  locator_end.verify_shift();
-  if (!this->is_locator_valid(locator_end))
-    throw std::invalid_argument("Provided an invalid locator_end to pop_seq");
-  if (locator_end < locator_start)
-    throw std::invalid_argument(
-        "Provided lower start than end locator for pop_seq()");
-  if (locator_start == locator_end) {
-    return codon::Seq(codon::Codon(this->pop_base(locator_start)));
-  }
+// WARNING: Does not handle wild sequences at the moment
+codon::Seq Seq::pop_seq(codon::Seq::iterator it_start, std::ptrdiff_t size_cut_bp) {
+  return this->pop_seq(it_start, it_start + size_cut_bp);
+}
+// WARNING: Does not handle wild sequences at the moment
+codon::Seq Seq::pop_seq(codon::Seq::base_iterator bIt_start, std::ptrdiff_t size_cut_bp) {
+  return this->pop_seq(bIt_start, bIt_start + size_cut_bp);
+}
 
-  if (locator_start.distance_to(locator_end) < 3) {
-    // edge-case: removal is size of a single codon
-    std::size_t size_codon = locator_start.distance_to(locator_end) + 1;
-    codon::Seq popped(this->pop_codon(locator_start, size_codon));
-    return popped;
-  }
-
-  // TODO: for better performance remove the call to subseq and integrate into
-  // removal
-  codon::Seq popped_seq{this->subseq(locator_start, locator_end)};
-
-  // shorten aneals
-  bool remove_whole_start{false};
-  bool remove_whole_end{false};
-  int bases_loc_start{this->seq.at(locator_start.index).get_bases_len()};
-
-  if (locator_start.shift == 1) {
-    remove_whole_start = true;
-  } else {
-    int amount_expelled_5term{bases_loc_start - locator_start.shift + 1};
-    while (amount_expelled_5term--) {
-      this->seq.at(locator_start.index).pop();
-    }
-  }
-
-  if (locator_end.shift >= this->seq.at(locator_end.index).get_bases_len()) {
-    remove_whole_end = true;
-  } else {
-    int amount_expelled_3term{locator_end.shift};
-    while (amount_expelled_3term--) {
-      this->seq.at(locator_end.index).pop(1);
-    }
-  }
-
-  if (locator_start.index + 1 < locator_end.index) {
-    this->seq.erase(
-        this->seq.begin() + locator_start.index + (remove_whole_start ? 0 : 1),
-        this->seq.begin() + locator_end.index + (remove_whole_end ? 1 : 0));
-  }
-
-  // fill gaps at anneal
-  while (locator_start.index + 1 < this->get_last_idx() &&
-         this->seq.at(locator_start.index + 1).get_bases_len() < 3) {
-    this->left_shift(locator_start.index + 1);
-  }
-  while (locator_start.index < this->get_last_idx() &&
-         this->seq.at(locator_start.index).get_bases_len() < 3) {
-    this->left_shift(locator_start.index);
-  }
-
+// WARNING: Does not handle wild sequences at the moment
+codon::Seq Seq::pop_seq(codon::Seq::iterator it_start, codon::Seq::iterator it_end) {
+  //TODO: Improve performance by making this one pass:
+  Seq popped_seq = this->subseq(it_start, it_end);
+  this->seq.erase(vec_iter(it_start), vec_iter(it_end));
   return popped_seq;
 }
 
-codon::Seq codon::Seq::subseq(codon::locator locator_start,
-                              codon::locator locator_end) const {
-  /* returns a copy of the subsequence specified, respecting the alignment.
-   */
-  locator_start.verify_shift();
-  locator_end.verify_shift();
-  if (locator_end < locator_start) {
-    throw std::invalid_argument(
-        "Locator_start provided to subseq() is higher than the provided "
-        "locator_end().");
-  }
-  if (!this->is_locator_valid(locator_start) ||
-      !this->is_locator_valid(locator_end)) {
-    throw std::invalid_argument(
-        "Provided invalid locator for Codon::Seq::subseq()");
-  }
+// WARNING: Does not handle wild sequences at the moment
+codon::Seq Seq::pop_seq(codon::Seq::base_iterator bIt_start, codon::Seq::base_iterator bIt_end) {
+  //TODO: Improve performance by making this one pass:
+  Seq popped_seq = this->subseq(bIt_start, bIt_end);
 
-  codon::Seq subseq(this->seq.at(locator_start.index));
-  int amount_expelled_front{locator_start.shift - 1};
-  while (amount_expelled_front--) {
-    subseq.pop_base(subseq.get_first_loc());
-  }
+  Codon& cdn_start = *bIt_start.get_ptr();
+  Codon& cdn_end   = *bIt_end.get_ptr();
 
-  while (++locator_start.index <= locator_end.index) {
-    subseq.seq.push_back(this->seq.at(locator_start.index));
-  }
+  int delete_at_begin = cdn_start.length() - static_cast<int>(bIt_start.get_shift());
+  int delete_at_end   = static_cast<int>(bIt_end.get_shift());
 
-  int amount_expelled_back =
-      subseq.get_codon_at(codon::locator(subseq.get_last_idx(), 1))
-          .get_bases_len() -
-      locator_end.shift;
-  while (amount_expelled_back--) {
-    subseq.pop_base(subseq.get_last_loc());
-  }
-  return subseq;
-}
+  while (delete_at_begin--) {cdn_start.pop(shift::MAX_SHIFT);}
+  while (delete_at_end--) {cdn_end.pop(shift::ZERO);}
 
-codon::locator codon::Seq::get_first_loc() const {
-  if (this->seq.empty()) {
-    throw std::invalid_argument(
-        "Used .get_first_loc() on uninitialized/empty seq.");
-  }
-  return codon::locator(this->get_first_idx(), 1);
-}
+  auto cdn_it_right = this->seq.erase(std::next(vec_iter(bIt_start)),
+                                        vec_iter(bIt_end));
+  auto cdn_it_left = std::prev(cdn_it_right);
 
-codon::locator codon::Seq::get_last_loc() const {
-  if (this->seq.empty()) {
-    throw std::invalid_argument(
-        "Used .get_last_loc() on uninitialized/empty seq.");
-  }
-  std::size_t idx{this->get_last_idx()};
-  int shift{this->seq[idx].get_bases_len()};
-
-  return codon::locator(idx, ((shift) ? shift : 1));
-}
-
-bool codon::Seq::is_locator_valid(codon::locator locator) const {
-  return (locator >= this->get_first_loc() && locator <= this->get_last_loc());
-}
-
-// INFO: LOCATOR LOGIC
-
-codon::locator::locator(std::size_t index, int shift)
-    : shift{shift}, index{index} {
-  if (shift > 3 || shift < 1) {
-    std::stringstream ss;
-    ss << "Expected shift between 1 and 3 but received " << shift;
-    std::string msg{ss.str()};
-    throw std::invalid_argument(msg);
-  }
-}
-
-codon::locator& codon::locator::operator+=(std::size_t move_r_bp) {
-  if (*this > (max_uLL - move_r_bp)) {
-    throw std::out_of_range(
-        "Locator operation += exceeded numerical capabilities.");
-  } else if (move_r_bp <= (3 - this->shift)) {
-    this->shift += move_r_bp;
-    return *this;
-  } else {
-    move_r_bp -= (3 - this->shift);
-    this->shift = 3;
-    int bp_overhang{static_cast<int>(move_r_bp % 3)};
-    this->index += move_r_bp / 3;
-    if (bp_overhang && move_r_bp >= 3) {
-      ++this->index;
-      this->shift = bp_overhang;
-    } else if (move_r_bp < 3 && move_r_bp > 0) {
-      ++this->index;
-      this->shift = move_r_bp;
-    }
-    return *this;
-  }
-}
-
-codon::locator codon::locator::operator+(std::size_t move_r_bp) {
-  codon::locator copy(this->index, this->shift);
-  if (*this > (max_uLL - move_r_bp)) {
-    throw std::out_of_range(
-        "Locator operation + exceeded numerical capabilities.");
-  } else if (move_r_bp <= (3 - copy.shift)) {
-    copy.shift += move_r_bp;
-    return copy;
-  } else {
-    move_r_bp -= (3 - copy.shift);
-    copy.shift = 3;
-    int bp_overhang{static_cast<int>(move_r_bp % 3)};
-    copy.index += move_r_bp / 3;
-    if (bp_overhang && move_r_bp >= 3) {
-      ++copy.index;
-      copy.shift = bp_overhang;
-    } else if (move_r_bp < 3 && move_r_bp > 0) {
-      ++copy.index;
-      copy.shift = move_r_bp;
-    }
-    return copy;
-  }
-}
-
-codon::locator& codon::locator::operator-=(std::size_t move_l_bp) {
-  if (move_l_bp > (this->index * 3 + this->shift)) {
-    throw std::out_of_range("Cannot reduce a locator below {0, 0}");
-  }
-  if (move_l_bp < this->shift) {
-    this->shift -= move_l_bp;
-    return *this;
-  } else {
-    move_l_bp -= this->shift;
-    this->shift = 3;
-    --this->index;
-    int bp_overhang{static_cast<int>(move_l_bp % 3)};
-    this->index -= move_l_bp / 3;
-    if (bp_overhang && move_l_bp >= 3) {
-      this->shift -= bp_overhang;
-    } else if (move_l_bp < 3) {
-      this->shift -= move_l_bp;
-    }
-    return *this;
-  }
-}
-codon::locator codon::locator::operator-(std::size_t move_l_bp) {
-  if (move_l_bp > (this->index * 3 + this->shift)) {
-    throw std::out_of_range("Cannot reduce a locator below {0, 0}");
-  }
-  codon::locator copy(this->index, this->shift);
-  if (move_l_bp < copy.shift) {
-    copy.shift -= move_l_bp;
-  } else {
-    move_l_bp -= copy.shift;
-    copy.shift = 3;
-    --copy.index;
-    if (move_l_bp) {
-      int bp_overhang{static_cast<int>(move_l_bp % 3)};
-      copy.index -= move_l_bp / 3;
-      if (bp_overhang && move_l_bp >= 3) {
-        copy.shift -= bp_overhang;
-      } else if (move_l_bp < 3) {
-        copy.shift -= move_l_bp;
+  while (cdn_it_right != this->seq.end()) {
+    if (cdn_it_left->is_empty()) {
+      cdn_it_right = this->seq.erase(cdn_it_left);
+      cdn_it_left = std::prev(cdn_it_right);
+      if (cdn_it_left->is_full()
+          && (cdn_it_right->is_full()
+              || cdn_it_right == std::prev(this->seq.end()))) {
+        break;  // if end conditions are satisfied by the deletion
       }
+      continue; // closing annealing gap further
+    }
+    while (!cdn_it_left->is_full() && !cdn_it_right->is_empty()) {
+      cdn_it_left->insert_right(cdn_it_right->pop(shift::ZERO));
+    }
+    if (!cdn_it_left->is_full() && cdn_it_right->is_empty()) {
+      ++cdn_it_right;
+    } else {
+      ++cdn_it_left;
+      ++cdn_it_right;
     }
   }
-  return copy;
+  if (this->back().is_empty()) this->seq.pop_back(); // failsafe
+  return popped_seq;
 }
 
-void codon::locator::verify_shift() const {
-  if (this->shift < 1 || this->shift > 3)
-    throw std::invalid_argument(
-        "verify_shift for codon::locator failed => shift is out of scope.");
+// WARNING: Does not handle wild sequences at the moment
+codon::Seq Seq::subseq(codon::Seq::iterator it_start,
+                       codon::Seq::iterator it_end) const {
+  Seq subsequence(it_end - it_start - 1);
+  auto inserter = std::back_inserter(subsequence);
+  std::ranges::copy(it_start, it_end, inserter);
+  return subsequence;
 }
 
-std::size_t codon::locator::distance_to(const codon::locator& other) const {
-  std::size_t distance{0};
-  if (this->index > other.index) {
-    distance += (this->index - other.index) * 3;
-    distance -= other.shift;
-    distance += this->shift;
-  } else if (this->index == other.index) {
-    if (this->shift > other.shift)
-      distance += (this->shift - other.shift);
-    else
-      distance += (other.shift - this->shift);
-  } else {
-    distance += (other.index - this->index) * 3;
-    distance -= this->shift;
-    distance += other.shift;
-  }
-  return distance;
+// WARNING: Does not handle wild sequences at the moment
+codon::Seq Seq::subseq(codon::Seq::const_base_iterator bIt_start,
+                       codon::Seq::const_base_iterator bIt_end) const {
+  Seq subsequence((bIt_end - bIt_start)/ 3);
+  auto inserter = std::back_inserter(subsequence);
+  std::ranges::copy(bIt_start, bIt_end, inserter);
+  return subsequence;
 }
 
-std::string codon::locator::to_str() const {
-  std::stringstream ss;
-  ss << "(" << this->index << ", " << this->shift << ")";
-  return ss.str();
-}
-
-// INFO: HELPER FUNCTIONS
-
-codon::Codon codon::Seq::hm_inseq_handleLeftAnneal(codon::Seq& insert,
-                                                   codon::locator& locator) {
-  // Helper method for insert_seq: Prepares left anneal and returns expelled
-  // bases for second anneal
-
-  codon::Codon second_anneal("VOID");
-
-  int amount_expelled =
-      this->seq[locator.index].get_bases_len() - locator.shift + 1;
-  while (amount_expelled--) {
-    second_anneal.insert_left(this->seq[locator.index].pop());
-  }
-
-  while (!this->seq[locator.index].is_full()) {
-    /* fill first anneal - cannot loop endlessly
-     * because at most 3 bases insertable and we already checked if bp <= 3
-     */
-    this->seq[locator.index].insert_right(
-        insert.pop_base(insert.get_first_loc()));
-  }
-  return second_anneal;
-}
-
-void codon::Seq::hm_inseq_edge_insertSizeLow(codon::Seq& insert,
-                                             codon::locator& locator,
-                                             codon::Codon& second_anneal) {
-  // Helper method for insert_seq, edge-case remaining bp in other >= 3
-  std::size_t bp_remaining{insert.get_seq_trulen("bp")};
-  constexpr bool OVERFLOW_TRUE = true;
-  codon::Codon cleaned_remainder = insert.get_codon_at(
-      insert.get_first_loc(), insert.get_seq_trulen("bp"), OVERFLOW_TRUE);
-
-  if (locator.index < this->seq.size() - 1) {
-    codon::locator new_insert = codon::locator(locator.index + 1, 1);
-    if (bp_remaining) this->insert_codon(cleaned_remainder, new_insert);
-    this->insert_codon(second_anneal, new_insert + bp_remaining);
-  } else {
-    if (bp_remaining) this->seq.emplace_back(std::move(cleaned_remainder));
-    this->seq.push_back(second_anneal);
-  }
-}
-
-void codon::Seq::hm_inseq_bluntInsert(codon::Seq& insert) {
-  // Helper method for insert_seq: make left end of insert_seq blunt
-  while (!insert.get_codon_at(insert.get_first_loc()).is_full()) {
-    insert.left_shift(insert.get_first_idx());
-  }
-}
-
-void codon::Seq::hm_inseq_edge_Insertion3Term(codon::Seq& insert,
-                                              codon::Codon& second_anneal) {
-  // Helper method for insert_seq, edge case: insertion at terminus
-  // complete second_anneal
-  if (!second_anneal.is_empty()) {
-    insert.push_back(second_anneal);
-  }
-  if (!insert.seq.empty()) {
-    this->push_back(insert);
-  }
-}
-
-void codon::Seq::hm_inseq_Insertion(codon::Seq& insert, codon::locator& locator,
-                                    codon::Codon& second_anneal) {
-  // Helper method for insert_seq: moving 3 terminus into stack temporarily
-  //  move 3 terminus
-  std::size_t size_term_3 = this->get_last_idx() - locator.index;
-  std::size_t first_insert{insert.get_first_idx()};
-  std::size_t last_insert{insert.get_last_idx()};
-
-  std::stack<codon::Codon> temp;
-  for (int i = 0; i < size_term_3; i++) {
-    // TODO: change to emplace and check performance change
-    temp.push(this->seq.back());
-    this->seq.pop_back();
-  }
-
-  for (int i = first_insert; i <= last_insert; i++) {
-    // This is going to mess up the insert but thats why it is passed it by
-    // value
-    this->seq.emplace_back(std::move(insert.seq.at(i)));
-  }
-
-  this->seq.emplace_back(std::move(temp.top()));
-  temp.pop();
-  std::size_t idx_anneal{this->get_last_idx()};
-  while (!temp.empty()) {
-    this->seq.emplace_back(std::move(temp.top()));
-    temp.pop();
-  }
-  if (second_anneal.get_bases_len()) {
-    this->insert_codon(second_anneal, codon::locator(idx_anneal, 1));
-  }
-}
-
-void codon::Seq::hm_handleMemoryAndError(codon::Codon insert) {
-  if (insert.is_empty()) {
-    throw std::invalid_argument("Tried to push_back / insert an empty Codon.");
-  }
-  if (this->seq.size() + 1 > this->seq.capacity()) {
-    this->seq.reserve(static_cast<std::size_t>((this->seq.size() + 1) * 1.2));
-    PLOGD << "RESERVING MORE MEMORY FOR SEQUENCE";
-  };
-}
-
-void codon::Seq::hm_handleMemoryAndError(codon::Seq insert) {
-  if (!insert.get_seq_trulen()) {
-    throw std::invalid_argument(
-        "Tried to push_back / insert an empty sequence.");
-  }
-
-  if ((this->seq.size() + insert.seq.size()) > this->seq.capacity()) {
-    this->seq.reserve(
-        static_cast<std::size_t>((this->seq.size() + insert.seq.size()) * 1.2));
-    PLOGD << "RESERVING MORE MEMORY FOR SEQUENCE";
-  };
-}
-
-void codon::Seq::hm_handleMemoryAndError(codon::Codon insert,
-                                         codon::locator locator) {
-  locator.verify_shift();
-  if (!this->is_locator_valid(locator)) {
-    throw std::invalid_argument("Invalid locator provided: out of range");
-  }
-  if (insert.is_empty()) {
-    throw std::invalid_argument("Tried to insert an empty Codon.");
-  }
-  if (locator.shift > this->seq[locator.index].get_bases_len()) {
-    throw std::invalid_argument(
-        "Shift for insert location is larger than lenght of bases at site. "
-        "Consider "
-        "using push_back() or insert_right to fill codon.");
-  }
-  if (this->seq.size() + 1 > this->seq.capacity()) {
-    this->seq.reserve(static_cast<std::size_t>((this->seq.size() + 1) * 1.2));
-    PLOGD << "RESERVING MORE MEMORY FOR SEQUENCE";
-  };
-}
-
-void codon::Seq::hm_handleMemoryAndError(codon::Seq insert,
-                                         codon::locator locator) {
-  if (!this->is_locator_valid(locator)) {
-    throw std::invalid_argument("Invalid locator provided: out of range");
-  }
-  locator.verify_shift();
-  if (!insert.get_seq_trulen()) {
-    throw std::invalid_argument("Tried to insert an empty Sequence.");
-  }
-  if (locator.shift > this->seq[locator.index].get_bases_len()) {
-    throw std::invalid_argument(
-        "Shift for insert location is larger than lenght of bases at site. "
-        "Consider "
-        "using push_back() or insert_right to fill codon.");
-  }
-
-  if ((this->seq.size() + insert.seq.size()) > this->seq.capacity()) {
-    this->seq.reserve(
-        static_cast<std::size_t>((this->seq.size() + insert.seq.size()) * 1.2));
-    PLOGD << "RESERVING MORE MEMORY FOR SEQUENCE";
-  };
-}

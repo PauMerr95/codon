@@ -5,7 +5,7 @@ project(
 	LANGUAGES CXX
 )
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
@@ -38,8 +38,7 @@ endif()
 add_library(codon_lib
             src/codon.cpp
             src/seq.cpp
-            src/readwrite.cpp
-            src/transmute.cpp)
+            src/codon_io.cpp)
 
 target_include_directories(codon_lib
 	PUBLIC
@@ -96,9 +95,11 @@ endif()
 add_executable(testing
     test/test_instantiator.cpp
     test/test_codon.cpp
-    test/test_seq.cpp
-    test/test_locator.cpp
-    test/test_readwrite.cpp
+    test/test_seq_basic.cpp
+    test/test_io.cpp
+    test/test_temple.cpp
+    #test/test_seq_advanced.cpp
+    #test/test_readwrite.cpp
     src/logging.cpp)
 
 target_link_libraries(testing
