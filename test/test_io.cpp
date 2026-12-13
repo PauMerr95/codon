@@ -1,5 +1,5 @@
 #include "catch2/catch_test_macros.hpp"
-#include "io.h"
+#include "codon_io.h"
 #include "testing.h"
 #include "cdn_errors.h"
 

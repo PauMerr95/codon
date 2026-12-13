@@ -3,8 +3,9 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
-#include <io.h>
 #include <ios>
+
+#include "codon_io.h"
 #include "cdn_errors.h"
 
 using namespace codon::io;

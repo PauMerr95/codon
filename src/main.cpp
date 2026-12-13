@@ -13,7 +13,7 @@
 // #include <stdexcept>
 // #include <thread>
 
-#include "io.h"
+#include "codon_io.h"
 // #include "cl_arg.h"
 // #include "seq.h"
 
