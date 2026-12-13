@@ -38,7 +38,7 @@ Result test::temple_main_test() {
   func_find_max_occurence();
   func_decay_wild();
   func_convert();
-  //func_build_str();
+  func_build_str();
   return Result::Pass;
 }
 
@@ -64,19 +64,19 @@ void build_str_dna(){
 
   cdn = codon::Codon("GT");
   std::string cdn_two = codon::build_str<FMT::fna_DNA>(cdn);
-  REQUIRE(cdn_three == "GT");
-  cdn_three = codon::build_str<FMT::fna_DNA>(cdn, {codon::NRML, codon::NRML, codon::NRML});
-  REQUIRE(cdn_three == "GT");
-  cdn_three = codon::build_str<FMT::fna_DNA>(cdn, {codon::BOND, codon::BOND, codon::STRC});
-  REQUIRE(cdn_three == "SN"); // !STRC not used
+  REQUIRE(cdn_two == "GT");
+  cdn_two = codon::build_str<FMT::fna_DNA>(cdn, {codon::NRML, codon::NRML, codon::NRML});
+  REQUIRE(cdn_two == "GT");
+  cdn_two = codon::build_str<FMT::fna_DNA>(cdn, {codon::BOND, codon::BOND, codon::STRC});
+  REQUIRE(cdn_two == "SN"); // !STRC not used
 
   cdn = codon::Codon("A");
   std::string cdn_one = codon::build_str<FMT::fna_DNA>(cdn);
   REQUIRE(cdn_one == "A");
-  cdn_three = codon::build_str<FMT::fna_DNA>(cdn, {codon::STRC, codon::NRML, codon::NRML});
-  REQUIRE(cdn_three == "R");
-  cdn_three = codon::build_str<FMT::fna_DNA>(cdn, {codon::BOND, codon::NRML, codon::STRC});
-  REQUIRE(cdn_three == "."); // !NRML and STRC not used
+  cdn_one = codon::build_str<FMT::fna_DNA>(cdn, {codon::STRC, codon::NRML, codon::NRML});
+  REQUIRE(cdn_one == "R");
+  cdn_one = codon::build_str<FMT::fna_DNA>(cdn, {codon::BOND, codon::NRML, codon::STRC});
+  REQUIRE(cdn_one == "."); // !NRML and STRC not used
 
   REQUIRE_THROWS(
       codon::build_str<FMT::fna_DNA>(codon::Codon())); // empty codon
@@ -89,7 +89,7 @@ void build_str_rna(){
 
   codon::Codon cdn("TAC");
   std::string cdn_three = codon::build_str<FMT::fna_RNA>(cdn);
-  REQUIRE(cdn_three == "TAC");
+  REQUIRE(cdn_three == "UAC");
   cdn_three = codon::build_str<FMT::fna_RNA>(cdn, {codon::NRML, codon::NRML, codon::NRML});
   REQUIRE(cdn_three == "UAC");
   cdn_three = codon::build_str<FMT::fna_RNA>(cdn, {codon::NRML, codon::XCLD, codon::STRC});
@@ -97,19 +97,19 @@ void build_str_rna(){
 
   cdn = codon::Codon("GT");
   std::string cdn_two = codon::build_str<FMT::fna_RNA>(cdn);
-  REQUIRE(cdn_three == "GU");
-  cdn_three = codon::build_str<FMT::fna_RNA>(cdn, {codon::NRML, codon::NRML, codon::NRML});
-  REQUIRE(cdn_three == "GU");
-  cdn_three = codon::build_str<FMT::fna_RNA>(cdn, {codon::BOND, codon::BOND, codon::STRC});
-  REQUIRE(cdn_three == "SN"); // !STRC not used
+  REQUIRE(cdn_two == "GU");
+  cdn_two = codon::build_str<FMT::fna_RNA>(cdn, {codon::NRML, codon::NRML, codon::NRML});
+  REQUIRE(cdn_two == "GU");
+  cdn_two = codon::build_str<FMT::fna_RNA>(cdn, {codon::BOND, codon::BOND, codon::STRC});
+  REQUIRE(cdn_two == "SN"); // !STRC not used
 
   cdn = codon::Codon("T");
   std::string cdn_one = codon::build_str<FMT::fna_RNA>(cdn);
   REQUIRE(cdn_one == "U");
-  cdn_three = codon::build_str<FMT::fna_RNA>(cdn, {codon::STRC, codon::NRML, codon::NRML});
-  REQUIRE(cdn_three == "Y");
-  cdn_three = codon::build_str<FMT::fna_RNA>(cdn, {codon::BOND, codon::NRML, codon::STRC});
-  REQUIRE(cdn_three == "N"); // !NRML and STRC not used
+  cdn_one = codon::build_str<FMT::fna_RNA>(cdn, {codon::STRC, codon::NRML, codon::NRML});
+  REQUIRE(cdn_one == "Y");
+  cdn_one = codon::build_str<FMT::fna_RNA>(cdn, {codon::BOND, codon::NRML, codon::STRC});
+  REQUIRE(cdn_one == "N"); // !NRML and STRC not used
 
   REQUIRE_THROWS(
       codon::build_str<FMT::fna_RNA>(codon::Codon())); // empty codon
@@ -121,7 +121,6 @@ void build_str_rna(){
 void build_str_prot(){
   using FMT = codon::IO_FORMAT;
   using TREAT = codon::treat_as;
-  using conversion_tuple = std::tuple<codon::Codon, codon::Codon>;
 
   codon::Codon cdn_clean("TAC");
   std::string cdn_clean_str = codon::build_str<FMT::fna_PROT>(cdn_clean);
@@ -129,41 +128,37 @@ void build_str_prot(){
   REQUIRE(cdn_clean_str == "Y");
   REQUIRE(cdn_clean_str_wide == "Tyr");
 
-  codon::Codon cdn_strong("TAR", TREAT::META); // -> TAA, TAG -> X, X
-  codon::Codon conv_strong{codon::NRML, codon::NRML, codon::STRC};
+  codon::Codon cdn_strong{"TAR"}; // -> TAA, TAG -> X, X
+  codon::Codon conv_strong{"TAR", TREAT::META}; // -> TAA, TAG -> X, X
   std::string cdn_strong_str = codon::build_str<FMT::fna_PROT>(cdn_strong, conv_strong);
   std::string cdn_strong_str_wide = codon::build_str<FMT::fna_PROT_w>(cdn_strong, conv_strong);
   REQUIRE(cdn_strong_str == "X");
   REQUIRE(cdn_strong_str_wide == "Ter");
 
-  codon::Codon cdn_weak("TAH", TREAT::META); // -> TAA, TAC, TAT -> X, Y, Y
-  codon::Codon conv_weak{codon::NRML, codon::NRML, codon::XCLD};
+  codon::Codon cdn_weak("TAH"); // -> TAA, TAC, TAT -> X, Y, Y
+  codon::Codon conv_weak("TAH", TREAT::META); // -> TAA, TAC, TAT -> X, Y, Y
   std::string cdn_weak_str = codon::build_str<FMT::fna_PROT>(cdn_weak, conv_weak);
   std::string cdn_weak_str_wide = codon::build_str<FMT::fna_PROT_w>(cdn_weak, conv_weak);
   REQUIRE(cdn_weak_str == "Y");
-  REQUIRE(cdn_weak_str == "Tyr");
+  REQUIRE(cdn_weak_str_wide == "Tyr");
 
-  std::array<conversion_tuple, 8> failing{
+  std::vector<codon::codon_pair> failing{
     // Ambigous BOND Fail -> TAA, TAG, TAC, TAT -> X, X, Y, Y
-    conversion_tuple{codon::Codon("TAN", TREAT::META), {codon::NRML, codon::NRML, codon::BOND}},
+    codon::make_wild_pair("TAN"),
     // Ambigous STRC Fail -> TAG, TAC -> X, Y
-    conversion_tuple{codon::Codon("TAK", TREAT::META), {codon::NRML, codon::NRML, codon::STRC}},
+    codon::make_wild_pair("TAK"),
     // Ambigous STRC Fail -> TAA, TAC -> X, Y
-    conversion_tuple{codon::Codon("TAM", TREAT::META), {codon::NRML, codon::NRML, codon::STRC}},
+    codon::make_wild_pair("TAM"),
     // incomplete
-    conversion_tuple{codon::Codon("GT"), codon::Codon()},
+    codon::make_wild_pair("GT"),
     // incomplete
-    conversion_tuple{codon::Codon("A"), codon::Codon()},
+    codon::make_wild_pair("A"),
     // empty base
-    conversion_tuple{codon::Codon(), codon::Codon()},
-    // meta fail
-    conversion_tuple{codon::Codon("GA"), codon::Codon("AGT")},
+    codon::codon_pair{codon::Codon(), codon::Codon()},
+    // meta fail - both are encoding
+    codon::codon_pair{codon::Codon("AGT"), codon::Codon("AGT")}
   };
-  // { "TAA", "UAA", "Ter", 'X'},
-  // { "TAG", "UAG", "Ter", 'X'},
-  // { "TAC", "UAC", "Tyr", 'Y'},
-  // { "TAT", "UAU", "Tyr", 'Y'},
-  for (const auto&[cdn, meta]: failing) {
+  for (const auto&[meta, cdn]: failing) {
     REQUIRE_THROWS(codon::build_str<FMT::fna_PROT>(cdn, meta));
     REQUIRE_THROWS(codon::build_str<FMT::fna_PROT_w>(cdn, meta));
   }
@@ -181,9 +176,9 @@ void build_str_ascii(){
   std::string cdn_3_str = std::apply(codon::build_str<FMT::cdn_ASCII>, cdn_3);
   REQUIRE(cdn_3_str == "B!f"); //  B=11000011 f=11100111
   std::string cdn_2_str = std::apply(codon::build_str<FMT::cdn_ASCII>, cdn_2);
-  REQUIRE(cdn_3_str == "_!2"); //  _=11100000 2=10001000
+  REQUIRE(cdn_2_str == "_!2"); //  _=11100000 2=10001000
   std::string cdn_1_str = std::apply(codon::build_str<FMT::cdn_ASCII>, cdn_1);
-  REQUIRE(cdn_3_str == "o!&"); //  o=11110000 2=01000000
+  REQUIRE(cdn_1_str == "o!&"); //  o=11110000 2=01000000
 
   std::array<conversion_tuple, 8> failing{
     // empty base building VOID
@@ -208,9 +203,9 @@ void build_str_num() {
   std::string cdn_3_str = std::apply(codon::build_str<FMT::cdn_NUM>, cdn_3);
   REQUIRE(cdn_3_str == "3!231"); //  00000011=3 11100111=231
   std::string cdn_2_str = std::apply(codon::build_str<FMT::cdn_NUM>, cdn_2);
-  REQUIRE(cdn_3_str == "32!136"); //  00100000=32 10001000=136
+  REQUIRE(cdn_2_str == "32!136"); //  00100000=32 10001000=136
   std::string cdn_1_str = std::apply(codon::build_str<FMT::cdn_NUM>, cdn_1);
-  REQUIRE(cdn_3_str == "48!64"); //  00110000=48 01000000=64
+  REQUIRE(cdn_1_str == "48!64"); //  00110000=48 01000000=64
 
   std::array<conversion_tuple, 8> failing{
     // empty base building VOID
@@ -235,9 +230,9 @@ void build_str_bin(){
   std::string cdn_3_str = std::apply(codon::build_str<FMT::cdn_BIN>, cdn_3);
   REQUIRE(cdn_3_str == "00000011!11100111");
   std::string cdn_2_str = std::apply(codon::build_str<FMT::cdn_BIN>, cdn_2);
-  REQUIRE(cdn_3_str == "00010000!10001000");
+  REQUIRE(cdn_2_str == "00100000!10001000");
   std::string cdn_1_str = std::apply(codon::build_str<FMT::cdn_BIN>, cdn_1);
-  REQUIRE(cdn_3_str == "00110000!01000000");
+  REQUIRE(cdn_1_str == "00110000!01000000");
 
   std::array<conversion_tuple, 8> failing{
     // empty base building VOID
@@ -357,3 +352,4 @@ void func_convert() {
   auto result_cdn_arr = convert<result_t>(cdn, meta, codon::decay_wild);
   REQUIRE_THAT(result_cdn_arr, Catch::Matchers::UnorderedRangeEquals(expected_cdn_arr));
 }
+

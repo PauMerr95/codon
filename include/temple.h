@@ -1,15 +1,21 @@
+#pragma once
+
+#include <algorithm>
 #include <cstddef>
 #include <functional>
 #include <optional>
+#include <pthread.h>
 #include <ranges>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
 #include <concepts>
 #include <iterator>
 
+#include "cdn_errors.h"
 #include "codon.h"
 
 template<>
@@ -137,26 +143,46 @@ std::string inline build_str(Codon cdn, Codon meta = Codon()) {
     return std::format("{}!{}", meta.to_int(), cdn.to_int());
   }
   if constexpr (fmt == cdn_ASCII) {
-    std::string out;
-    out.push_back(meta.to_ascii());
-    out.push_back(cdn.to_ascii());
-    return out;
+    return std::format("{}!{}", meta.to_ascii(), cdn.to_ascii());
   }
-  if constexpr (fmt == fna_PROT || fmt == fna_PROT_w) {
+
+  if constexpr (fmt == fna_PROT_w) {
+    if (!cdn.is_full())
+      throw CodonError(errc::CDN, "build_str<fna_PROT_w>",
+          "Received incomplete Codon to turn into protein.");
     std::vector<Codon> canidates = convert(cdn, meta, decay_wild);
-    std::optional<Codon> most_common = find_max_occurence(canidates);
-    if (most_common) return most_common->to_string(fmt);
+    auto views_str =
+      std::views::transform(canidates,[](const Codon& cdn){return cdn.to_strv(fmt);});
+    std::optional<std::string_view> most_common = find_max_occurence(views_str);
+
+    if (most_common) return std::string{*most_common};
     throw std::runtime_error(std::format(
-          "CDN_ERROR: build_str(Codon: {}, Meta: {}) failed\n"
+          "CDN_ERROR: build_str<fna_PROT_w>(Codon: {}, Meta: {}) failed\n"
           "Resulting candidates for wildcards cannot be narrowed down.",
           cdn.to_bin().to_string(), meta.to_bin().to_string()));
   }
+
+  if constexpr (fmt == fna_PROT) {
+    if (!cdn.is_full())
+      throw CodonError(errc::CDN, "build_str<fna_PROT_w>",
+          "Received incomplete Codon to turn into protein.");
+    std::vector<Codon> canidates = convert(cdn, meta, decay_wild);
+    auto views_char =
+      std::views::transform(canidates,[](const Codon& cdn){return cdn.to_prot();});
+    std::optional<char> most_common = find_max_occurence(views_char);
+
+    if (most_common) return std::string{*most_common};
+    throw std::runtime_error(std::format(
+          "CDN_ERROR: build_str<fna_PROT>(Codon: {}, Meta: {}) failed\n"
+          "Resulting candidates for wildcards cannot be narrowed down.",
+          cdn.to_bin().to_string(), meta.to_bin().to_string()));
+  }
+
   if constexpr (fmt == fna_DNA || fmt == fna_RNA) {
-    shift sh{static_cast<shift>(cdn.length())};
+    shift max_sh{static_cast<shift>(cdn.length())};
     std::string tmp;
     tmp.reserve(cdn.length());
-
-    while (sh-- != shift::ZERO) {
+    for (shift sh{shift::ZERO}; sh < max_sh; sh = static_cast<shift>(sh + 1)) {
       meta_base mb{meta.get_meta(sh)};
       base b{cdn.get_base(sh)};
       switch (mb) {
@@ -212,6 +238,5 @@ namespace util {
   inline constexpr Codon VOID{};
 }
 
-
-}
+} //namespace codon
 
