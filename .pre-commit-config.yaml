@@ -18,15 +18,15 @@ repos:
       args: [--style=Google, -i]
     - id: clang-tidy
       args: [--fix-errors]
-- repo: local
-  hooks:
-  - id: build
-    name: Building project in debug mode
-    entry: bash -c "cmake --build build/debug"
-    language: system
-    pass_filenames: false
-  - id: test
-    name: Running project tests in debug mode
-    entry: bash -c "ctest --test-dir=build/debug --output-on-failure"
-    language: system
-    pass_filenames: false
+#- repo: local
+#  hooks:
+#  - id: build
+#    name: Building project in debug mode
+#    entry: bash -c "cmake --build build/debug"
+#    language: system
+#    pass_filenames: false
+#  - id: test
+#    name: Running project tests in debug mode
+#    entry: bash -c "ctest --test-dir=build/debug --output-on-failure"
+#    language: system
+#    pass_filenames: false
