@@ -1,7 +1,7 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.21)
 project(
 	codon
-	VERSION 0.1.0
+	VERSION 0.0.1
 	LANGUAGES CXX
 )
 
@@ -30,14 +30,28 @@ include(compiler_options OPTIONAL RESULT_VARIABLE compiler_opts_loaded_locally)
 
 if(NOT compiler_opts_loaded_locally)
   message(WARNING "compiler_options.cmake not found. Reverting to default flags.")
-  set(codon_WARNING_FLAGS "")
-  set(codon_BUILD_FLAGS "")
+  set(CODON_WARNING_FLAGS "")
+  set(CODON_BUILD_FLAGS "")
+endif()
+
+# -- coverage (must come BEFORE add_library/add_executable:
+# -- add_compile_options only affects targets created after it) --
+option(ENABLE_COVERAGE "Enable coverage reporting" OFF)
+
+if(ENABLE_COVERAGE)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        message(STATUS "Coverage enabled")
+        add_compile_options(--coverage -O0 -g)
+        add_link_options(--coverage)
+    else()
+        message(WARNING "Coverage needs gcc or clang (GNU-style), not ${CMAKE_CXX_COMPILER_ID}/clang-cl")
+    endif()
 endif()
 
 # -- specify libraries used --
 add_library(codon_lib
             src/codon.cpp
-            src/seq.cpp
+            src/simple_seq.cpp
             src/codon_io.cpp)
 
 target_include_directories(codon_lib
@@ -50,8 +64,8 @@ target_include_directories(codon_lib
 # -- imported compiler options --
 target_compile_options(codon_lib
 	PRIVATE
-	${codon_WARNING_FLAGS}
-	${codon_BUILD_FLAGS}
+	${CODON_WARNING_FLAGS}
+	${CODON_BUILD_FLAGS}
 )
 
 # -- main executable / you can change the name here--
@@ -80,26 +94,13 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(Catch2)
 
-option(ENABLE_COVERAGE "Enable coverage reporting" OFF)
-
-if(ENABLE_COVERAGE)
-    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-        message(STATUS "Coverage enabled")
-        add_compile_options(--coverage -O0 -g)
-        add_link_options(--coverage)
-    else()
-        message(WARNING "Coverage not supported for this compiler")
-    endif()
-endif()
 
 add_executable(testing
     test/test_instantiator.cpp
     test/test_codon.cpp
-    test/test_seq_basic.cpp
+    test/test_simple_seq.cpp
     test/test_io.cpp
     test/test_temple.cpp
-    #test/test_seq_advanced.cpp
-    #test/test_readwrite.cpp
     src/logging.cpp)
 
 target_link_libraries(testing
