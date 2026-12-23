@@ -341,9 +341,10 @@ class Codon {
   // c-style string, std::string and std::string_view constructor.
   // Codon cdn{"AGT"};
   constexpr Codon(std::string_view bases_str, treat_as = BASE);
+
   // Codon constructor from enum base.
   // Codon cdn{base::A};
-  constexpr Codon(const base& base);
+  explicit constexpr Codon(base base);
 
   // Codon constructor from enum meta_base.
   // Codon cdn{NRML, NRML, XCLD};
@@ -493,17 +494,26 @@ class base_ref {
     _codon->set_base(_shift, b);
     return const_cast<base_ref&>(*this);
   }
+  constexpr base_ref& operator=(const base_ref& bref) {
+    return *this = codon::base(bref);
+  }
   constexpr base_ref& operator=(const base_ref& bref) const {
     return *this = codon::base(bref);
   }
   constexpr base_ref operator~() const {
     codon::base_ref copy{_codon, _shift};
-    copy.flip();
+    copy.flip_inplace();
     return copy;
   }
 
   // Flips the base the wrapper is referencing in place
-  constexpr void flip() const { _codon->flip_base(_shift); }
+  constexpr void flip_inplace() { _codon->flip_base(_shift); }
+
+  // Flips the base the wrapper is referencing in place
+  [[nodiscard]] constexpr base flip() const {
+    unsigned int b = _codon->get_base(_shift);
+    return to_base(b ^ 0b11);
+  }
 
   // Swaps the bases between two base_ref objects
   friend void swap(const base_ref& a, const base_ref& b) {
@@ -647,7 +657,7 @@ constexpr codon::Codon::Codon(std::string_view bases_str, treat_as specifier) {
 };
 
 // Codon Constructor from enum base
-constexpr codon::Codon::Codon(const base& base)
+constexpr codon::Codon::Codon(base base)
     : bases{to_uint8(to_uint(codon::marker::ONE) | to_uint(base))} {}
 
 constexpr codon::Codon::Codon(const meta_base& left, const meta_base& mid,

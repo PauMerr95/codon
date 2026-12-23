@@ -4,7 +4,7 @@
 
 #define CATCH_CONFIG_MAIN
 
-TEST_CASE("testing Codon", "[codon]") {
+TEST_CASE("testing container - codon", "[codon]") {
   SECTION("testing codon.cpp") {
     REQUIRE(test::codon_main_test() == test::Result::Pass);
   }
